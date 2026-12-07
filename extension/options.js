@@ -558,7 +558,8 @@ async function checkUpdate(manual) {
     if (!res.ok) throw new Error(`버전 정보를 읽지 못했어요 (${res.status}).`);
     const info = await res.json();
     if (TS.cmpVersion(info?.version, now) === null) throw new Error('버전 정보의 모양이 올바르지 않아요.');
-    await chrome.storage.local.set({ 'upd:last': { at: Date.now(), version: info.version } });
+    const safeLink = (u) => (typeof u === 'string' && u.startsWith(TS.updateRepoPrefix) ? u : '');
+    await chrome.storage.local.set({ 'upd:last': { at: Date.now(), version: info.version, zip: safeLink(info.zip), page: safeLink(info.page), notes: String(info.notes || '').slice(0, 120) } });
     showUpdateResult(info, now);
   } catch (e) {
     if (!manual) return;

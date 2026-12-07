@@ -89,3 +89,15 @@ document.getElementById('openWorkspace').addEventListener('click', () => chrome.
 document.getElementById('opt').addEventListener('click', () => chrome.runtime.openOptionsPage());
 
 render();
+
+// 새 버전이 있으면 맨 위에 알려 준다 (확인은 백그라운드가 12시간마다 조용히 해 둔다)
+chrome.storage.local.get('upd:last').then(({ 'upd:last': last }) => {
+  const now = chrome.runtime.getManifest().version;
+  if (!last || TS.cmpVersion(last.version, now) <= 0) return;
+  document.getElementById('updText').textContent = `새 버전 ${last.version}이 있어요. 지금은 ${now}이에요.`;
+  document.getElementById('updGo').addEventListener('click', () => {
+    const link = last.zip || last.page;
+    if (link) chrome.tabs.create({ url: link }); else chrome.runtime.openOptionsPage();
+  });
+  document.getElementById('upd').hidden = false;
+});

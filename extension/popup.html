@@ -23,6 +23,10 @@
   .delete { flex: none; height: 32px; margin-right: 6px; padding: 0 12px; border: 0; border-radius: 16px; background: transparent; color: var(--sub); font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color .12s, color .12s; }
   .delete:hover { background: var(--chip); color: var(--bad); }
   .empty { display: grid; gap: 12px; justify-items: center; align-self: center; padding: 28px 12px; color: var(--sub); text-align: center; }
+  .upd { display: flex; align-items: center; gap: 10px; margin: 0 10px 4px; padding: 10px 12px; border-radius: 12px; background: var(--chip); font-size: 13px; line-height: 18px; }
+  .upd[hidden] { display: none; }
+  .upd span { flex: 1; min-width: 0; }
+  .upd .btn { height: 30px; font-size: 12px; flex: none; }
   footer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
   footer .btn { height: 36px; font-size: 13px; }
 </style>
@@ -33,6 +37,7 @@
   <button id="openWorkspace" class="btn primary">요약한 영상</button>
   <button id="opt" class="btn ghost">설정</button>
 </header>
+<div id="upd" class="upd" hidden role="status"><span id="updText"></span><button id="updGo" class="btn primary" type="button">받기</button></div>
 <main id="list" aria-label="저장한 요약"></main>
 <footer aria-label="전체 기록 내보내기">
   <button id="expMd" class="btn">전체 내보내기 (.md)</button>

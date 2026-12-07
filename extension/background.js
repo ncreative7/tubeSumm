@@ -652,3 +652,43 @@ async function cleanOldPdfData() {
 }
 chrome.runtime.onInstalled.addListener(() => { cleanOldPdfData().catch(() => {}); });
 chrome.runtime.onStartup.addListener(() => { cleanOldPdfData().catch(() => {}); });
+
+/* ---------- 새 버전 알림: 아이콘 N 표시 ---------- */
+
+// 저장해 둔 새 버전 정보를 보고 아이콘에 N 표시를 붙이거나 뗀다
+async function refreshUpdateBadge() {
+  const { 'upd:last': last } = await chrome.storage.local.get('upd:last');
+  const newer = !!last && TS.cmpVersion(last.version, chrome.runtime.getManifest().version) > 0;
+  await chrome.action.setBadgeText({ text: newer ? 'N' : '' });
+  if (newer) await chrome.action.setBadgeBackgroundColor({ color: '#d93025' });
+  await chrome.action.setTitle({ title: newer ? `tubeSumm 기록 — 새 버전 ${last.version}이 있어요` : 'tubeSumm 기록' });
+}
+
+// 조용히 새 버전을 확인한다 (크롬이 켜질 때, 그리고 12시간마다). 권한 창은 띄우지 않는다
+async function checkUpdateQuietly(force) {
+  const { 'upd:last': last } = await chrome.storage.local.get('upd:last');
+  if (force || !last || Date.now() - last.at > 11 * 3600 * 1000) {
+    try {
+      const res = await fetch(TS.updateInfoUrl, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      if (res.ok) {
+        const info = await res.json();
+        if (TS.cmpVersion(info?.version, '0.0.0') !== null) {
+          // 받기 주소는 우리 저장소 것만 저장한다
+          const safe = (u) => (typeof u === 'string' && u.startsWith(TS.updateRepoPrefix) ? u : '');
+          await chrome.storage.local.set({ 'upd:last': { at: Date.now(), version: info.version, zip: safe(info.zip), page: safe(info.page), notes: String(info.notes || '').slice(0, 120) } });
+        }
+      }
+    } catch (e) { /* 인터넷이 없으면 다음에 다시 확인한다 */ }
+  }
+  await refreshUpdateBadge();
+}
+
+async function ensureUpdateAlarm() {
+  if (!(await chrome.alarms.get('tubesumm-update'))) chrome.alarms.create('tubesumm-update', { delayInMinutes: 1, periodInMinutes: 720 });
+}
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'tubesumm-update') checkUpdateQuietly(true).catch(() => {}); });
+chrome.runtime.onInstalled.addListener(() => { ensureUpdateAlarm().catch(() => {}); checkUpdateQuietly(false).catch(() => {}); });
+chrome.runtime.onStartup.addListener(() => { ensureUpdateAlarm().catch(() => {}); checkUpdateQuietly(false).catch(() => {}); });
+// 설정 화면에서 직접 확인했을 때도 표시가 바로 바뀌게 한다
+chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes['upd:last']) refreshUpdateBadge().catch(() => {}); });
+refreshUpdateBadge().catch(() => {});
