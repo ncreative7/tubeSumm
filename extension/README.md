@@ -113,7 +113,7 @@
 | `options.html/js` | 설정 화면 (왼쪽 메뉴: 요약할 AI · 요약 방식 · 요약한 영상 · 정보와 데이터. 로컬 AI 모델과 연결 세부 설정은 요약할 AI 카드에서 들어가는 하위 화면) |
 | `popup.html/js` | 기록·내보내기 화면 |
 | `workspace.html/css/js` | 요약한 영상 목록과 메모 관리(설정 화면에 끼워 열림) |
-| `guide/install-guide.pdf` | 설정 "설치 방법 PDF 받기"로 내려받는 설치 안내서 (4쪽, zip 에도 들어감). 원본은 `tools/guide-src/guide.html`이며, 내용이 바뀌면 크롬 headless로 PDF 인쇄(`--print-to-pdf`)해 다시 만듦 |
+| `guide/install-guide.pdf` | 설정 "설치 방법 PDF 받기"로 내려받는 설치 안내서 (5쪽, zip 에도 들어감). 원본은 `tools/guide-src/guide.html`이며, 내용이 바뀌면 크롬 headless로 PDF 인쇄(`--print-to-pdf`)해 다시 만듦. 폰트는 고정 굵기 TTF(Pretendard Regular·SemiBold·Bold)만 씀: 가변 폰트·이모지는 PDF 안에서 그림 조각(Type3)으로 바뀌어 깨져 보임 |
 | `zip.js`, `filelist.json` | 설정의 "설치 파일 받기"가 확장 파일을 묶어 zip 으로 만들 때 쓰는 도구와 파일 목록 (목록은 `tools/build-dist.ps1`이 만들 때마다 갱신) |
 | `theme.css` | 설정·요약한 영상·팝업이 함께 쓰는 공용 디자인(색·글꼴·버튼) |
 | `icons/` | 아이콘 |
