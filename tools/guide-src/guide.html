@@ -1,0 +1,93 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>tubeSumm 설치 방법</title>
+<style>
+@font-face{font-family:P;src:url(PretendardVariable.woff2);font-weight:45 920}
+@page{size:A4;margin:14mm 15mm}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.65 P,"Malgun Gothic",sans-serif;color:#111}
+code{font:12px Consolas,monospace;background:#eee;padding:1px 6px;border-radius:5px}
+header{display:flex;gap:16px;align-items:center;padding-bottom:14px;border-bottom:2px solid #111;margin-bottom:14px}
+header img{width:60px;height:60px;border-radius:14px}
+h1{margin:0;font-size:30px;letter-spacing:-.02em;line-height:1.2}header p{margin:2px 0 0;color:#555}
+.note{background:#f3f3f3;border-radius:10px;padding:10px 14px;margin-bottom:6px}
+h2{display:flex;align-items:center;gap:10px;font-size:19px;margin:18px 0 8px;padding-bottom:7px;border-bottom:1px solid #ddd;break-after:avoid}
+h2 i{font-style:normal;width:24px;height:24px;border-radius:50%;background:#e5252a;color:#fff;font-size:13px;display:grid;place-items:center}
+.step{display:grid;grid-template-columns:28px 1fr;gap:4px 12px;padding:12px 0;border-bottom:1px solid #e6e6e6;break-inside:avoid}
+.step:last-of-type{border-bottom:0}
+.n{width:26px;height:26px;border-radius:7px;background:#111;color:#fff;font-weight:700;display:grid;place-items:center;font-size:13px}
+.step h3{margin:2px 0 2px;font-size:15px}.step p{margin:2px 0;color:#333}
+.cap{font-size:11px;color:#777;margin-top:4px}
+.fig{margin-top:8px;border:1px solid #d6d6d6;border-radius:10px;background:#fff;padding:10px;display:inline-block;max-width:100%}
+.red{outline:2.5px solid #e5252a;outline-offset:2px;border-radius:999px}
+.pill{display:inline-block;border:1px solid #bbb;border-radius:999px;padding:3px 12px;font-size:11px;margin-right:6px}
+.btn{display:inline-block;border:1px solid #bbb;border-radius:8px;padding:4px 14px;font-size:12px;font-weight:600;background:#fff}
+.btn.k{background:#111;color:#fff;border-color:#111}
+.tog{display:inline-block;width:34px;height:18px;border-radius:9px;background:#1a73e8;position:relative;vertical-align:middle}
+.tog:after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff}
+.crop{width:600px;height:148px;background:url(s-about.png) -297px -434px/1728px auto no-repeat;border-radius:8px}
+.flow{display:flex;gap:10px;align-items:center;margin-top:8px}.box{border:1.5px solid #bbb;border-radius:10px;padding:8px 14px;text-align:center;font-weight:600}.box small{display:block;font-weight:400;color:#777;font-size:11px}
+.cards{display:grid;gap:8px;margin-top:8px;width:520px}
+.card{border:1px solid #d6d6d6;border-radius:10px;padding:9px 12px;font-size:12px}.card b{font-size:13px}.card.on{border:2px solid #111}.card small{display:block;color:#666}
+.dot{display:inline-block;width:12px;height:12px;border:1.5px solid #888;border-radius:50%;vertical-align:-2px;margin-right:6px}.on .dot{border-color:#e5252a;background:radial-gradient(#e5252a 45%,#fff 50%)}
+table{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}td,th{border:1px solid #ddd;padding:6px 9px;text-align:left;vertical-align:top}th{background:#f3f3f3}
+.pb{break-before:page}
+ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
+</style></head><body>
+<header><img src="icon128.png"><div><h1>tubeSumm 설치 방법</h1><p>화면을 따라 눌러 보세요. 빨간 테두리가 눌러야 할 곳이에요. (버전 1.0.0)</p></div></header>
+<div class="note"><b>준비물</b> — 크롬(Chrome)과 받은 설치 파일 <code>tubeSumm-….zip</code> 하나면 돼요. 가입하거나 프로그램을 깔 필요는 없어요. 처음 한 번만 하면 약 2분 걸려요.</div>
+
+<h2><i>1</i>설치 파일 받기</h2>
+<div class="step"><div class="n">1</div><div><h3>설정 화면 「정보와 데이터」에서 「설치 파일 받기」를 눌러요</h3><p>이미 설치 파일(zip)을 받았다면 2번부터 하세요.</p>
+<div class="fig"><div class="crop"></div></div><div class="cap">「설치 파일 받기」는 zip 파일, 「설치 방법 PDF 받기」는 이 안내서예요.</div></div></div>
+
+<h2><i>2</i>크롬에 설치하기</h2>
+<div class="step"><div class="n">2</div><div><h3>받은 zip 파일의 압축을 풀어요</h3><p>바탕화면 말고 오래 둘 곳(예: 내 문서)에 풀어요. <b>풀린 폴더는 지우지 마세요.</b> 크롬이 이 폴더에서 계속 실행해요.</p>
+<div class="flow"><div class="box">ZIP<small>tubeSumm.zip</small></div>→ 오른쪽 클릭 → 「모두 압축 풀기」 →<div class="box">폴더<small>tubeSumm<br>manifest.json …</small></div></div></div></div>
+<div class="step"><div class="n">3</div><div><h3>크롬 주소창에 <code>chrome://extensions</code> 를 치고 Enter</h3><p>확장 프로그램 관리 화면이 열려요.</p></div></div>
+<div class="step"><div class="n">4</div><div><h3>오른쪽 위 「개발자 모드」를 켜요</h3><p>스위치가 파란색이 되면 켜진 거예요.</p>
+<div class="fig">개발자 모드 &nbsp;<span class="tog red"></span></div></div></div>
+
+<div class="pb"></div>
+<div class="step"><div class="n">5</div><div><h3>왼쪽 위 「압축해제된 확장 프로그램을 로드합니다」를 눌러요</h3>
+<div class="fig"><span class="pill red">압축해제된 확장 프로그램을 로드합니다</span><span class="pill">확장 프로그램 압축</span><span class="pill">업데이트</span></div></div></div>
+<div class="step"><div class="n">6</div><div><h3>압축을 푼 폴더를 골라 「폴더 선택」을 눌러요</h3><p><code>manifest.json</code> 파일이 바로 들어 있는 폴더를 골라야 해요. 한 단계 위나 아래 폴더를 고르면 설치되지 않아요.</p>
+<div class="fig" style="width:340px"><div style="background:#f1f1f1;margin:-10px -10px 8px;padding:7px 12px;font-weight:700;font-size:12px">폴더 선택</div>
+<div style="padding:3px 6px">📁 내 문서</div><div style="padding:4px 6px;border:2px solid #e5252a;border-radius:8px;background:#fde8e8">📁 tubeSumm <span style="color:#e5252a;font-size:11px;font-weight:700">← manifest.json 이 들어 있는 폴더</span></div><div style="padding:3px 6px">📁 다른 폴더</div>
+<div style="text-align:right;margin-top:8px"><span class="btn k red">폴더 선택</span> <span class="btn">취소</span></div></div><div class="cap">예시 그림이에요. 실제 창은 윈도우가 띄워 줘요.</div></div></div>
+<div class="step"><div class="n">7</div><div><h3>목록에 tubeSumm이 나타나면 설치 끝이에요</h3><p>스위치가 켜져 있으면 쓸 수 있어요. 크롬 오른쪽 위 퍼즐 아이콘에서 tubeSumm을 핀으로 고정해 두면 기록을 바로 열 수 있어요. 처음 설치하면 설정 화면이 저절로 열려요.</p>
+<div class="fig"><b>tubeSumm</b> &nbsp;1.0.0 &nbsp;<span style="color:#666;font-size:11px">유튜브 영상의 핵심 요약·타임라인·스크립트를 만들고 메모와 함께 저장합니다.</span><br><span class="pill">세부정보</span><span class="pill">삭제</span> &nbsp;<span class="tog red"></span></div></div></div>
+<div class="note" style="margin-top:6px"><b>새 버전을 받았다면</b> 같은 폴더에 덮어쓰고 <code>chrome://extensions</code>에서 tubeSumm의 새로고침(↻)을 눌러요. 기록과 설정은 그대로 남아요.</div>
+
+<h2 class="pb"><i>3</i>처음 설정 — 요약할 AI 고르기</h2>
+<p>설정 화면의 <b>요약할 AI</b>에서 하나를 고르고 <b>저장</b>을 눌러야 적용돼요. 저장하기 전에 유튜브에서 요약하면 「요약할 AI를 아직 정하지 않았어요」 안내가 나와요.</p>
+<div class="cards">
+<div class="card"><b><span class="dot"></span>이 PC의 로컬 AI</b><small>무료예요. 자막이 PC 밖으로 나가지 않아요. 처음 한 번 설치가 필요해요. (아래 4번)</small></div>
+<div class="card on"><b><span class="dot"></span>서버 AI</b><small>내가 쓸 수 있는 AI 서버(OpenAI 호환)에 연결해요. 서버 주소만 넣으면 모델은 알아서 골라요.</small><div style="margin-top:6px;border:1px solid #bbb;border-radius:8px;padding:5px 10px;font-size:12px;width:300px">http://서버주소:포트/v1</div></div>
+<div class="card"><b><span class="dot"></span>클라우드 AI (OpenAI · Claude)</b><small>API 키가 필요해요. 자막이 해당 회사 서버로 전송돼요. 키는 이 PC의 크롬에만 저장돼요.</small></div></div>
+<p style="margin-top:8px">서버·클라우드는 <b>연결 테스트</b>로 확인한 뒤 <b>저장</b>하세요. 모델을 직접 정하려면 <b>연결 세부 설정</b>에서 바꿔요.</p>
+
+<h2><i>4</i>로컬 AI 설치 (로컬을 고른 경우, 한 번만 · 10~30분)</h2>
+<div class="step"><div class="n">1</div><div><h3>설치 파일 폴더 열기</h3><p><b>요약할 AI → 로컬 카드 → 모델 관리·설치 → 설치 파일 폴더 열기</b>를 누르면 크롬 확장 화면이 열려요. tubeSumm의 <b>로드 위치</b> 옆 경로를 눌러 폴더를 열어요. (설치할 때 풀었던 그 폴더예요)</p></div></div>
+<div class="step"><div class="n">2</div><div><h3><code>setup</code> 폴더의 <code>install-local-ai.cmd</code>를 더블클릭</h3><p>보안 경고가 뜨면 <b>실행</b>(또는 <b>추가 정보 → 실행</b>)을 눌러요. PC 사양을 보고 알맞은 모델을 추천해 줘요. 번호를 고르거나 그냥 Enter를 누르면 돼요. 관리자 권한은 필요 없어요.</p></div></div>
+<div class="step"><div class="n">3</div><div><h3>창에 「완료」가 뜨면 설정 화면에서 모델을 고르고 저장</h3><p>5초 안에 설정 화면이 저절로 알아채요. 내려받다 끊기면 다시 실행할 때 이어 받아요.</p></div></div>
+<table><tr><th>모델</th><th>크기</th><th>맞는 PC</th></tr>
+<tr><td><code>qwen3.5:2b</code> 가벼움</td><td>약 2.7GB</td><td>그래픽카드 없는 보통 PC, 메모리 8GB</td></tr>
+<tr><td><code>qwen3.5:4b</code> 기본</td><td>약 3.3GB</td><td>그래픽카드 메모리 3GB 이상, 또는 8코어 CPU·메모리 16GB</td></tr>
+<tr><td><code>qwen3.5:9b</code> 고품질</td><td>약 6.6GB</td><td>그래픽카드 메모리 8GB 이상</td></tr></table>
+<p class="cap" style="font-size:11.5px">그래픽카드 없이 CPU만 쓰면 느려져요. 사무용 노트북은 짧은 요약 한 번에 수십 초 걸릴 수 있어요. 지우려면 <code>setup\uninstall-local-ai.cmd</code>를 실행해요.</p>
+
+<h2 class="pb"><i>5</i>이렇게 써요</h2>
+<div class="step"><div class="n">1</div><div><h3>유튜브 영상을 열고 옆 패널에서 「요약하기」</h3><p>영상 오른쪽(또는 아래)에 tubeSumm 패널이 보여요. 요약은 5~15초 정도 걸려요. 음악 영상은 요약하지 않아요.</p></div></div>
+<div class="step"><div class="n">2</div><div><h3>탭으로 보기: 핵심 요약 · 타임라인 · 스크립트</h3><p>타임라인과 스크립트의 시간을 누르면 영상이 그 장면으로 이동해요. 검색칸으로 원하는 부분을 찾을 수 있어요.</p></div></div>
+<div class="step"><div class="n">3</div><div><h3>메모는 저장 버튼을 눌러야 저장돼요</h3><p>저장하지 않고 다른 영상이나 다른 설정 메뉴로 가려 하면 확인창이 떠요.</p></div></div>
+<div class="step"><div class="n">4</div><div><h3>요약한 영상은 설정 화면의 「요약한 영상」에서 모아 봐요</h3><p>목록·검색·정렬, 복사·내려받기, 삭제를 할 수 있어요. 기록은 이 PC의 크롬 안에만 저장돼요.</p></div></div>
+<div class="step"><div class="n">5</div><div><h3>화면 색은 설정 → 정보와 데이터 → 테마 설정</h3><p>자동 · PC 설정 · 밝게 · 어둡게 중에서 고르면 바로 적용돼요.</p></div></div>
+
+<h2><i>?</i>안 될 때</h2>
+<table><tr><th>증상</th><th>해결</th></tr>
+<tr><td>설치할 때 「매니페스트 파일이 없거나…」</td><td>6번에서 한 단계 위·아래 폴더를 골랐어요. <code>manifest.json</code>이 바로 보이는 폴더를 다시 골라요.</td></tr>
+<tr><td>패널이 안 보여요</td><td>유튜브 영상 페이지(주소에 watch)에서 새로고침해요. 확장 스위치가 켜져 있는지도 확인해요.</td></tr>
+<tr><td>「로컬 AI가 꺼져 있어요」</td><td><code>install-local-ai.cmd</code>를 한 번 더 실행해요. 이미 받은 것은 다시 받지 않고 켜기만 해요.</td></tr>
+<tr><td>연결 테스트가 실패해요</td><td>서버 주소(끝이 <code>/v1</code>)나 API 키를 다시 확인해요. 회사 망 안에서만 되는 서버일 수 있어요.</td></tr>
+<tr><td>폴더를 지웠더니 확장이 사라졌어요</td><td>압축 푼 폴더를 다시 풀어 5~6번을 하면 돼요. 기록은 크롬에 남아 있으면 그대로 보여요.</td></tr></table>
+<p class="cap" style="margin-top:10px">개인정보: 「요약하기」를 누른 영상의 자막만 고른 AI로 전송돼요. 개발자 서버로 보내는 정보는 없어요.</p>
+</body></html>

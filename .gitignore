@@ -1,0 +1,7 @@
+backup/
+dist/
+node_modules/
+*.log
+Thumbs.db
+.claude/
+.codex/

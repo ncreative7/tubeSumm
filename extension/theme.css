@@ -1,0 +1,103 @@
+/* tubeSumm 공용 디자인: 설정·작업공간·팝업이 함께 쓴다.
+   컨셉 = 아이콘(먹색 타일 + 빨간 재생 + 흰 줄). 먹색·흰색 바탕에 빨강은 "켜짐·포커스·진행"에만 쓴다. */
+@font-face { font-family: tubeSummSans; src: url('fonts/PretendardVariable.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+
+:root {
+  color-scheme: light dark;
+  --bg: #fff; --side: #f7f7f8; --fg: #0f0f0f; --sub: #5f5f66;
+  --line: rgba(0, 0, 0, .09); --chip: rgba(0, 0, 0, .05); --chip-hover: rgba(0, 0, 0, .09); --bd: rgba(0, 0, 0, .2);
+  --accent: #ff2d3d; --ok: #168a3a; --bad: #d4001a; --warn: #b06000;
+  --sans: tubeSummSans, Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f0f0f; --side: #151517; --fg: #f3f3f4; --sub: #a6a6ad;
+    --line: rgba(255, 255, 255, .12); --chip: rgba(255, 255, 255, .07); --chip-hover: rgba(255, 255, 255, .14); --bd: rgba(255, 255, 255, .26);
+    --accent: #ff4d5a; --ok: #41b35d; --bad: #ff6b63; --warn: #f2a33a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f0f0f; --side: #151517; --fg: #f3f3f4; --sub: #a6a6ad;
+  --line: rgba(255, 255, 255, .12); --chip: rgba(255, 255, 255, .07); --chip-hover: rgba(255, 255, 255, .14); --bd: rgba(255, 255, 255, .26);
+  --accent: #ff4d5a; --ok: #41b35d; --bad: #ff6b63; --warn: #f2a33a;
+}
+:root[data-theme="light"] { color-scheme: light; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 400 14px/21px var(--sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 로고: 먹색 타일이라 어두운 바탕에서도 윤곽이 보이게 얇은 테두리 */
+.mark { flex: none; width: 28px; height: 28px; border-radius: 8px; background: url('icons/icon48.png') center / contain no-repeat; box-shadow: 0 0 0 1px var(--line); }
+
+/* 버튼 */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 38px; padding: 0 16px; border: 1px solid var(--bd); border-radius: 10px;
+  background: transparent; color: var(--fg); font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color .12s, border-color .12s, opacity .12s;
+}
+.btn:hover:not(:disabled) { background: var(--chip); }
+.btn:active:not(:disabled) { transform: scale(.98); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.main, .btn.primary { border-color: var(--fg); background: var(--fg); color: var(--bg); }
+.btn.main:hover:not(:disabled), .btn.primary:hover:not(:disabled) { background: var(--fg); opacity: .86; }
+.btn.ghost { border-color: transparent; padding: 0 12px; }
+.btn.ghost:hover:not(:disabled) { background: var(--chip); }
+.btn.danger { border-color: transparent; color: var(--bad); }
+.btn.danger:hover:not(:disabled) { background: var(--chip); }
+.btn.small { height: 32px; padding: 0 12px; font-size: 13px; }
+.btn.block { width: 100%; }
+
+/* 입력 */
+input[type='text'], input[type='password'], input[type='number'], input[type='url'], input[type='search'], input:not([type]), select, textarea {
+  min-width: 0; height: 40px; padding: 0 14px; border: 1px solid var(--bd); border-radius: 10px;
+  background: var(--bg); color: var(--fg); font-size: 14px; transition: border-color .12s, box-shadow .12s;
+}
+input::placeholder, textarea::placeholder { color: var(--sub); opacity: 1; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 0; border-color: var(--fg); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 24%, transparent); }
+select { padding-right: 10px; cursor: pointer; }
+select option { background: var(--bg); color: var(--fg); }
+
+/* 드롭다운: 크롬이 직접 그리는 목록 대신 우리 디자인으로 그린다 (지원하지 않는 크롬은 위의 기본 모양 그대로) */
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px 0 14px; }
+  /* 화살표는 다른 아이콘과 같은 선 모양(24 격자, 선 2, 둥근 끝)으로 */
+  select::picker-icon { content: ''; flex: none; width: 16px; height: 16px; background: var(--sub); transition: rotate .15s;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat; }
+  select:open::picker-icon { rotate: 180deg; }
+  select::picker(select) {
+    box-sizing: border-box; width: anchor-size(width); max-height: min(340px, 60vh); margin-top: 6px; padding: 6px;
+    border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .18), 0 2px 6px rgba(0, 0, 0, .08);
+    opacity: 0; transform: translateY(-4px); transition: opacity .12s, transform .12s, overlay .12s allow-discrete, display .12s allow-discrete;
+  }
+  select::picker(select):popover-open { opacity: 1; transform: none; }
+  @starting-style { select::picker(select):popover-open { opacity: 0; transform: translateY(-4px); } }
+  select option { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 9px; font-size: 14px; line-height: 20px; cursor: pointer; transition: background-color .1s; }
+  select option:hover, select option:focus-visible { outline: 0; background: var(--chip-hover); }
+  select option:checked { background: var(--chip); font-weight: 600; }
+  select option::checkmark { order: 1; margin-left: auto; color: var(--sub); }
+  @media (prefers-reduced-motion: reduce) { select::picker(select), select::picker-icon { transition: none; } }
+}
+textarea { display: block; height: auto; padding: 10px 14px; resize: vertical; line-height: 22px; }
+
+/* 작은 표지(배지) */
+.badge { flex: none; padding: 1px 7px; border-radius: 6px; background: var(--chip); color: var(--fg); font-size: 11px; font-weight: 600; line-height: 16px; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* 확인창 (dialog.js) */
+.ts-modal-back { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .45); }
+.ts-modal { width: min(400px, 100%); padding: 22px 22px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); color: var(--fg); box-shadow: 0 16px 48px rgba(0, 0, 0, .35); }
+.ts-modal h2 { margin-bottom: 8px; font-size: 16px; line-height: 24px; }
+.ts-modal p { color: var(--sub); font-size: 14px; line-height: 22px; white-space: pre-line; word-break: keep-all; }
+.ts-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }

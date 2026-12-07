@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tubeSumm 설정</title>
+<link rel="stylesheet" href="theme.css">
+  <script src="theme-pref.js"></script>
+<style>
+  html, body { height: 100%; }
+  svg.i { flex: none; width: 18px; height: 18px; fill: currentColor; }
+  .app { display: grid; grid-template-columns: 272px minmax(0, 1fr); height: 100%; }
+
+  /* 왼쪽 메뉴: 선택한 항목은 먹색 알약 */
+  .side { display: flex; flex-direction: column; min-height: 0; background: var(--side); border-right: 1px solid var(--line); }
+  .side-head { display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 20px; }
+  .side-head b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  .side-head small { color: var(--sub); font-size: 13px; }
+  .side-search { padding: 4px 16px 8px; }
+  .side-search input { width: 100%; height: 38px; font-size: 13px; }
+  nav { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; }
+  .nav-label { padding: 16px 10px 6px; color: var(--sub); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+  nav a { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; margin-bottom: 2px; border-radius: 12px; color: var(--fg); font-size: 14px; font-weight: 500; text-decoration: none; transition: background-color .12s; }
+  nav a:hover { background: var(--chip); }
+  nav a[aria-current="page"] { background: var(--fg); color: var(--bg); font-weight: 600; }
+  nav a[aria-current="page"] .badge { color: inherit; opacity: .7; }
+  nav a .grow { flex: 1; min-width: 0; }
+  nav a .badge { padding: 0; background: none; color: var(--sub); font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sub); }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--bad); }
+  .nav-empty { padding: 12px 10px; color: var(--sub); font-size: 13px; }
+  .side-foot { box-sizing: border-box; min-height: 67px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 3px; padding: 0 24px; border-top: 1px solid var(--line); color: var(--sub); font-size: 12px; }
+  .side-foot small { font-size: 11px; opacity: .85; }
+
+  /* 오른쪽 내용: 묶음마다 둥근 카드 */
+  .content { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .scroller { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+  /* 모든 메뉴 공통: 같은 너비·바깥 여백, 카드 사이 간격은 16px 하나로 */
+  .page { display: grid; gap: 16px; align-content: start; max-width: 780px; padding: 40px 48px 48px; }
+  #localModels { display: grid; gap: 16px; }
+  /* 요약한 영상: 설정 화면의 오른쪽 전체를 쓴다 */
+  body.wide .scroller { overflow: hidden; }
+  body.wide .page { display: block; max-width: none; height: 100%; padding: 0; }
+  #wsFrame { display: block; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  .page-head { margin-bottom: 8px; }
+  .page-head h1 { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -.02em; }
+  .page-head p { margin-top: 6px; color: var(--sub); font-size: 15px; line-height: 22px; word-break: keep-all; }
+  .group { margin: 0; padding: 20px 24px; border: 1px solid var(--line); border-radius: 16px; }
+  .group h2 { margin: 0 0 4px; font-size: 16px; font-weight: 700; }
+  .group > .hint { margin: 0 0 8px; }
+  .group > .item:first-child { padding-top: 0; }
+  .group > .item:last-child { padding-bottom: 0; }
+
+  /* 한 줄 설정: 왼쪽 이름·설명, 오른쪽 조작 */
+  .item { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .group h2 + .item, .group > .hint + .item, .item:first-child { border-top: 0; }
+  .group h2 + .item { padding-top: 6px; }
+  .group > .item:has(+ [hidden]:last-child) { padding-bottom: 0; } /* 뒤따르는 안내가 숨겨져 있으면 아래 여백을 줄인다 */
+  .item .text { min-width: 0; }
+  .item .text b { display: block; font-weight: 600; }
+  .item .text small { display: block; margin-top: 2px; color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all; }
+  .item .ctrl { flex: none; display: flex; gap: 8px; align-items: center; width: 300px; max-width: 55%; justify-content: flex-end; }
+  .item .ctrl > input, .item .ctrl > select { flex: 1; }
+  /* 왼쪽 맞춤: 같은 줄 시작점에서 짧은 입력칸 */
+  .item .ctrl > .w200 { flex: none; width: 200px; }
+  .unit { position: relative; flex: none; width: 200px; }
+  .unit input { width: 100%; padding-right: 48px; }
+  .unit span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--sub); font-size: 13px; pointer-events: none; }
+  code { white-space: nowrap; }
+  #zipState { margin-top: 8px; }
+  .item .ctrl.stack { flex: none; width: 180px; flex-direction: column; align-items: stretch; gap: 8px; }
+  .item .ctrl.stack .btn { justify-content: center; text-align: center; }
+  .hint:empty { display: none; }
+  .item.col { display: block; }
+  .item.col .ctrl { width: auto; max-width: none; margin-top: 10px; justify-content: flex-start; }
+  .hint { color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all; }
+
+  /* 고르기 카드 */
+  .choices { display: grid; gap: 10px; }
+  .choice { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; transition: background-color .12s, border-color .12s; }
+  .choice:hover { background: var(--chip); }
+  .choice:has(input[name=kind]:checked) { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+  .choice input[name=kind] { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); cursor: pointer; }
+  .choice .grow { flex: 1; min-width: 0; }
+  .choice .grow > label:not(.switchrow) { display: block; cursor: pointer; }
+  .choice b { display: block; font-weight: 700; }
+  .choice .grow > label:not(.switchrow) span { display: block; color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all; }
+  .choice { --detail-w: 440px; }
+  .choice .inline { display: flex; align-items: center; gap: 10px; margin-top: 12px; max-width: var(--detail-w); }
+  .choice .inline select { flex: 1; min-width: 0; height: 38px; }
+  .choice .more { display: none; flex: none; }
+  .choice:has(input[name=kind]:checked) .more { display: inline-flex; }
+  .card-actions { display: none; margin-top: 12px; }
+  .choice:has(input[name=kind]:checked) .card-actions { display: flex; }
+  .page-head .back { margin: 0 0 8px -12px; }
+  /* 스위치: 켜지면 빨강 */
+  .switchrow { display: inline-flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 40px; height: 24px; margin: 0; border-radius: 12px; background: var(--chip-hover); cursor: pointer; transition: background-color .15s; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); transition: transform .15s; }
+  .switch:checked { background: var(--accent); }
+  .switch:checked::after { transform: translateX(16px); }
+  .group[hidden], .item[hidden] { display: none; }
+  .notes { display: grid; gap: 14px; margin: 0; padding-left: 20px; color: var(--sub); font-size: 13px; line-height: 20px; word-break: keep-all; }
+  .notes b { display: block; color: var(--fg); font-size: 14px; }
+  .stackform { display: grid; gap: 8px; margin-top: 12px; max-width: var(--detail-w, 540px); }
+  .stackform input { height: 38px; }
+  .modelchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 16px; padding: 0 2px; }
+  .modelchips button { height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--chip); color: var(--fg); font-size: 13px; font-weight: 500; cursor: pointer; transition: background-color .12s; }
+  .modelchips button:hover { background: var(--chip-hover); }
+  .modelchips button[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
+  .cloudform { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; margin-top: 12px; max-width: var(--detail-w, 540px); }
+  .cloudform #cloudModel { grid-column: 1 / -1; }
+  .cloudform select, .cloudform input { height: 38px; }
+
+  .state { display: flex; align-items: center; gap: 10px; }
+  .state .grow { flex: 1; min-width: 0; word-break: keep-all; }
+  .notice { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: var(--chip); color: var(--fg); word-break: keep-all; }
+  .notice svg { margin-top: 1px; color: var(--sub); }
+  .guide { margin: 12px 0 0; padding: 14px 18px 14px 38px; border-radius: 12px; background: var(--chip); line-height: 22px; word-break: keep-all; }
+  code { padding: 1px 6px; border-radius: 6px; background: var(--chip-hover); font: 13px var(--mono); }
+
+  .models { display: grid; gap: 2px; }
+  .model { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 8px 14px; margin: 0 -14px; border-radius: 12px; }
+  .model:hover { background: var(--chip); }
+  label.model { cursor: pointer; }
+  .model input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+  .model .info { flex: 1; min-width: 0; }
+  .model .name { font-weight: 600; }
+  .model .meta { color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all; }
+  .pullrow { display: flex; gap: 8px; align-items: center; }
+  .pullrow select { flex: 1; min-width: 0; }
+  #pullFit { margin: 8px 0 0; }
+  #pullProg { margin-top: 10px; }
+  #pullBar { display: block; width: 100%; height: 6px; accent-color: var(--accent); }
+  #pullText { margin-top: 4px; }
+  .empty { color: var(--sub); padding: 4px 0; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row-btns { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+
+  /* 숫자 타일 */
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .stat { padding: 14px 16px; border-radius: 14px; background: var(--chip); }
+  .stats + .item { margin-top: 8px; }
+  .stat b { display: block; font-size: 24px; line-height: 32px; font-weight: 700; letter-spacing: -.01em; }
+  .stat span { color: var(--sub); font-size: 12px; }
+
+  /* 아래 저장 막대 */
+  .savebar { box-sizing: border-box; min-height: 67px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 14px 48px; border-top: 1px solid var(--line); background: var(--bg); }
+  .savebar .state-text { display: flex; align-items: center; gap: 8px; flex: 1 1 240px; min-width: 0; }
+  #status { white-space: pre-wrap; word-break: keep-all; font-size: 13px; line-height: 18px; }
+  .dirty .dot { background: var(--warn); }
+  .ok { color: var(--ok); } .bad { color: var(--bad); }
+
+  /* 좁은 창: 메뉴를 위쪽 가로 목록으로 */
+  @media (max-width: 760px) {
+    .app { display: block; height: auto; }
+    html, body { height: auto; }
+    .side { border-right: 0; border-bottom: 1px solid var(--line); }
+    .side-head { height: 52px; }
+    nav { display: flex; gap: 4px; overflow-x: auto; padding: 8px 12px; scrollbar-width: none; }
+    nav::-webkit-scrollbar { display: none; }
+    .savebar .state-text { flex-basis: 100%; }
+    .savebar .btn { flex: 1; }
+    .nav-group { display: contents; }
+    .nav-label { display: none; }
+    nav a { flex: none; min-height: 36px; margin: 0; border-radius: 18px; }
+    nav a .badge { display: none; }
+    .side-foot { display: none; }
+    .page { padding: 20px 16px 24px; }
+    body.wide .scroller { overflow: visible; }
+    body.wide .page { height: auto; }
+    #wsFrame { height: calc(100vh - 160px); min-height: 480px; }
+    .group { padding: 16px; }
+    .item { flex-direction: column; align-items: stretch; gap: 10px; }
+    .item .ctrl { width: auto; max-width: none; justify-content: flex-start; }
+    .savebar { position: sticky; bottom: 0; padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="side-head"><span class="mark" aria-hidden="true"></span><b>tubeSumm</b><small>설정</small></div>
+    <div class="side-search"><input id="navSearch" type="search" placeholder="설정 검색" aria-label="설정 검색"></div>
+    <nav id="nav" aria-label="설정 메뉴">
+      <div class="nav-group">
+        <div class="nav-label">AI</div>
+        <a href="#ai" data-page="ai" data-keys="요약할 AI 로컬 서버 클라우드 openai claude 선택 바꾸기 로컬 AI 모델 ollama 설치 내려받기 다운로드 qwen 다시 확인 연결 세부 설정 서버 주소 api 키 모델 이름 호출 방식 목록 불러오기"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z"/></svg><span class="grow">요약할 AI</span><span class="badge" id="navKind"></span></a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">요약</div>
+        <a href="#summary" data-page="summary" data-keys="요약 방식 언어 한국어 english 자막 길이 글자 수 나눠"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg><span class="grow">요약 방식</span></a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">일반</div>
+        <a href="#workspace" data-page="workspace" data-keys="요약한 영상 작업공간 기록 모아보기 검색 목록 정렬 메모 스크립트 타임라인"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 6h-8l-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 12H4V8h16v10z"/></svg><span class="grow">요약한 영상</span></a>
+        <a href="#about" data-page="about" data-keys="정보 버전 기록 데이터 저장 위치 개인정보 도움말 설치 공유 테마 설정 모드 다크 어둡게 밝게 라이트 PC 설정 설치 방법 PDF 압축 zip 다른 PC"><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg><span class="grow">정보와 데이터</span><span class="badge" id="navUpd" hidden>새 버전</span></a>
+      </div>
+      <div class="nav-empty" id="navEmpty" hidden>맞는 설정이 없어요.</div>
+    </nav>
+    <div class="side-foot"><span>tubeSumm <span id="ver"></span></span><small>© 2026 Ayyah. Built with AI.</small></div>
+  </aside>
+
+  <main class="content">
+    <div class="scroller">
+
+      <section class="page" data-page="ai">
+        <header class="page-head"><h1>요약할 AI</h1><p>요약을 만들 AI를 골라요. 입력한 값은 이 PC의 크롬에만 저장돼요.</p></header>
+        <div id="welcome" class="notice" hidden><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg><div><b>처음 설정이에요.</b><br>요약할 AI를 고르고 아래 <b>저장</b>을 누르면 바로 쓸 수 있어요.<br>무료로 쓰려면 <b>이 PC의 로컬 AI</b>를 고르세요. 아직 없으면 카드의 [모델 관리·설치]에서 한 번만 설치하면 돼요.<br>이미 쓰는 AI 서버가 있으면 <b>서버 AI</b>에 주소만 넣으면 돼요.</div></div>
+        <div class="choices" role="radiogroup" aria-label="요약할 AI">
+          <div class="choice">
+            <input type="radio" name="kind" value="local" id="kindLocal">
+            <div class="grow">
+              <label for="kindLocal"><b>이 PC의 로컬 AI</b><span>무료예요. 자막이 PC 밖으로 나가지 않아요. 처음 한 번 설치가 필요해요.</span></label>
+              <div class="inline">
+                <span class="dot" id="quickDot"></span>
+                <select id="quickModel" aria-label="로컬 AI 모델"><option value="">확인하는 중…</option></select>
+                <button type="button" class="btn small more" data-go="local">모델 관리·설치</button>
+              </div>
+            </div>
+          </div>
+          <div class="choice">
+            <input type="radio" name="kind" value="server" id="kindServer">
+            <div class="grow">
+              <label for="kindServer"><b>서버 AI</b><span>내가 쓸 수 있는 AI 서버(OpenAI 호환)에 연결해요.<br>서버 주소만 넣으면 모델은 서버에서 알아서 골라요.</span></label>
+              <div class="stackform" id="serverForm" hidden>
+                <input id="serverUrl" type="url" placeholder="서버 주소 (예: http://192.168.0.10:8000/v1)" aria-label="서버 AI 주소" autocomplete="off">
+              </div>
+              <div class="card-actions"><button type="button" class="btn small" data-go="connection">연결 세부 설정</button></div>
+            </div>
+          </div>
+          <div class="choice">
+            <input type="radio" name="kind" value="cloud" id="kindCloud">
+            <div class="grow">
+              <label for="kindCloud"><b>클라우드 AI (OpenAI · Claude)</b><span>API 키가 필요해요. 자막이 해당 회사 서버로 전송돼요.<br>모델은 저장할 때 알아서 골라요. 직접 정하려면 연결 세부 설정에서 바꿔요.</span></label>
+              <label class="switchrow"><input type="checkbox" role="switch" class="switch" id="cloudToggle"><span>API 키 입력</span></label>
+              <div class="cloudform" id="cloudForm" hidden>
+                <select id="cloudVendor" aria-label="회사"><option value="openai">OpenAI</option><option value="anthropic">Claude</option></select>
+                <input id="cloudKey" type="password" autocomplete="off" placeholder="API 키" aria-label="API 키">
+              </div>
+              <div class="card-actions"><button type="button" class="btn small" data-go="connection">연결 세부 설정</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="group">
+          <div class="item">
+            <div class="text"><b>지금 쓰는 모델</b><small id="currentModel">-</small></div>
+            </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="local" hidden>
+        <header class="page-head"><button type="button" class="btn ghost small back" data-go="ai">← 요약할 AI</button><h1>로컬 AI 모델</h1><p>이 PC에서 돌아가는 AI(Ollama)와 요약 모델을 관리해요.</p></header>
+        <div id="localNotUsed" class="notice" hidden><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg><div>지금은 로컬 AI를 쓰지 않고 있어요. 아래에서 모델을 고르면 로컬 AI로 바뀌어요.</div></div>
+        <div class="group">
+          <div class="item">
+            <div class="text"><b>실행 상태</b><small id="localStateText">확인하는 중…</small></div>
+            <div class="ctrl"><span id="localState" class="state"><span class="dot"></span><span class="grow"></span></span><button type="button" class="btn small" id="recheck">다시 확인</button></div>
+          </div>
+          <div id="installGuide" hidden>
+            <h2 style="margin-top:16px">로컬 AI 설치하기 <span class="hint">(처음 한 번, 10~30분)</span></h2>
+            <ol class="guide">
+              <li><b>설치 파일 폴더 열기</b>를 누르면 크롬 확장 화면이 열려요. tubeSumm의 <b>로드 위치</b> 옆 폴더 경로를 누르면 확장 폴더가 열려요.</li>
+              <li>그 안의 <code>setup</code> 폴더에서 <code>install-local-ai.cmd</code>를 더블클릭해요. 보안 경고가 뜨면 <b>실행</b>(또는 <b>추가 정보 → 실행</b>)을 눌러요.</li>
+              <li>설치 창이 로컬 AI 프로그램(약 1.7GB)과 요약 모델(2.7~6.6GB)을 받아 설치하고, 실제 요약까지 시험해요. 관리자 권한은 필요 없어요.</li>
+              <li>설치 창에 "완료"가 뜨면 이 화면이 <b>저절로 알아채요</b>. 모델을 고르고 아래 <b>저장</b>을 눌러요.</li>
+            </ol>
+            <div class="row-btns"><button type="button" class="btn main small" id="openExtFolder">설치 파일 폴더 열기</button><span class="hint" id="waitHint">설치가 끝나길 기다리는 중… (5초마다 확인)</span></div>
+            <p id="offHint" class="hint" style="margin-top:8px">이미 설치했는데 꺼져 있다면 같은 설치 파일을 한 번 더 실행하세요. 다시 받지 않고 켜기만 하고, 다음부터는 PC를 켤 때 자동으로 켜져요. (공식 Ollama를 설치했다면 시작 메뉴에서 <b>Ollama</b>를 실행해도 돼요)</p>
+          </div>
+        </div>
+        <div id="localModels" hidden>
+          <div class="group">
+            <h2>설치된 모델</h2>
+            <p class="hint">고른 모델로 요약해요.</p>
+            <div id="installed" class="models" role="radiogroup" aria-label="설치된 모델"></div>
+          </div>
+          <div class="group">
+            <h2>모델 더 내려받기</h2>
+            <p class="hint">내려받는 동안 이 창을 닫지 마세요. 모델은 이 PC에 저장돼요.</p>
+            <div class="pullrow">
+              <select id="catalog" aria-label="내려받을 모델"></select>
+              <button type="button" class="btn" id="pullBtn">내려받기</button>
+            </div>
+            <div id="pullFit" class="hint"></div>
+            <div id="pullProg" hidden>
+              <progress id="pullBar" max="100"></progress>
+              <div id="pullText" class="hint"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="connection" hidden>
+        <header class="page-head"><button type="button" class="btn ghost small back" data-go="ai">← 요약할 AI</button><h1 id="connTitle">연결 세부 설정</h1><p id="connDesc">AI 서버 주소와 모델을 직접 정해요. 보통은 [요약할 AI]에서 고르기만 하면 자동으로 채워져요.</p></header>
+        <div class="group" id="connQuick">
+          <div class="item">
+            <div class="text"><b>빠르게 채우기</b><small>회사를 고르면 주소가 채워져요. API 키와 모델 이름만 넣으면 돼요.</small></div>
+            <div class="ctrl chips"><button type="button" class="btn small" data-p="openai">OpenAI</button><button type="button" class="btn small" data-p="anthropic">Claude</button></div>
+          </div>
+        </div>
+        <div class="group">
+          <h2 id="connH2">서버</h2>
+          <div class="item" id="connProvider">
+            <div class="text"><b>호출 방식</b><small>AI 서버가 이해하는 요청 형식이에요.</small></div>
+            <div class="ctrl"><select id="provider">
+              <option value="ollama">Ollama (이 PC)</option>
+              <option value="openai">OpenAI 호환 (로컬 서버·OpenAI·그 외)</option>
+              <option value="anthropic">Anthropic (Claude)</option>
+            </select></div>
+          </div>
+          <div class="item">
+            <div class="text"><b>서버 주소</b><small id="connUrlHelp">OpenAI 호환은 보통 …/v1 로 끝나요. Claude는 비워 두면 기본 주소를 써요.</small></div>
+            <div class="ctrl"><input id="baseUrl" placeholder="http://127.0.0.1:11434/v1"></div>
+          </div>
+          <div class="item">
+            <div class="text"><b>API 키</b><small id="connKeyHelp">클라우드 AI만 필요해요. 로컬 AI와 서버 AI는 비워 둬요. 키는 이 PC의 크롬에 암호화 없이 저장되니 공용 PC에서는 입력하지 마세요.</small></div>
+            <div class="ctrl"><input id="apiKey" type="password" autocomplete="off" placeholder="필요할 때만"></div>
+          </div>
+        </div>
+        <div class="group">
+          <h2>모델</h2>
+          <div class="item">
+            <div class="text"><b>모델 목록</b><small>위 서버 주소·API 키로 서버에 물어봐요.</small></div>
+            <div class="ctrl"><button type="button" class="btn small" id="loadModels">목록 불러오기</button></div>
+          </div>
+          <div class="modelchips" id="modelChips" role="group" aria-label="서버의 모델 목록" hidden></div>
+          <div class="item">
+            <div class="text"><b>모델 이름</b><small>위 목록에서 고르면 자동으로 채워져요. 직접 적어도 돼요.</small></div>
+            <div class="ctrl"><input id="model" list="models" placeholder="예: qwen3.5:4b"><datalist id="models"></datalist></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="summary" hidden>
+        <header class="page-head"><h1>요약 방식</h1><p>요약 결과의 언어와 긴 영상을 나누는 기준을 정해요.</p></header>
+        <div class="group">
+          <div class="item">
+            <div class="text"><b>요약 언어</b><small>요약을 만들 때 쓰는 언어예요. 바꾼 뒤 영상 옆 패널의 [다시 요약]을 누르면 그 언어로 다시 만들어요.</small></div>
+            <div class="ctrl"><select id="lang" class="w200">
+              <option value="ko">한국어</option><option value="en">English</option><option value="ja">日本語</option>
+              <option value="zh">简体中文</option><option value="es">Español</option><option value="fr">Français</option><option value="de">Deutsch</option>
+            </select></div>
+          </div>
+          <div class="item">
+            <div class="text"><b>한 번에 보낼 자막 길이</b><small>긴 영상은 이 글자 수로 나눠 요약해요.<br>작은 모델이면 줄이고(예: 6000), 큰 모델이면 늘려도 돼요.</small></div>
+            <div class="ctrl"><div class="unit"><input id="chunkChars" type="number" min="3000" max="200000" step="1000" aria-label="자막 길이(글자)"><span>글자</span></div></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" data-page="workspace" hidden>
+        <iframe id="wsFrame" title="요약한 영상" data-src="workspace.html?embed=1"></iframe>
+      </section>
+
+      <section class="page" data-page="about" hidden>
+        <header class="page-head"><h1>정보와 데이터</h1><p>저장된 기록, 테마 설정, 다른 사람에게 줄 설치 파일, 버전과 알림이에요.</p></header>
+        <div class="group">
+          <h2>저장된 기록</h2>
+          <p class="hint">요약·메모는 이 PC의 크롬 안에만 저장되고 다른 PC로 동기화되지 않아요.</p>
+          <div class="stats">
+            <div class="stat"><b id="statVideo">-</b><span>영상 요약</span></div>
+            <div class="stat"><b id="statNote">-</b><span>메모</span></div>
+            <div class="stat"><b id="statBytes">-</b><span>사용 중인 공간</span></div>
+          </div>
+        </div>
+        <div class="group">
+          <h2>테마 설정</h2>
+          <div class="item">
+            <div class="text"><small>고르면 바로 적용돼요. 설정 화면과 영상 옆 패널이 함께 바뀌어요.<br>자동: 패널은 유튜브 화면에 맞추고, 설정 화면은 윈도우 설정을 따라요.<br>PC 설정: 윈도우의 밝게·어둡게 설정을 따라요.</small></div>
+            <div class="ctrl"><select id="themePref" class="w200" aria-label="테마 설정">
+              <option value="auto">자동 (유튜브 화면에 맞춤)</option><option value="system">PC 설정에 맞춤</option><option value="light">밝게</option><option value="dark">어둡게</option>
+            </select></div>
+          </div>
+        </div>
+        <div class="group">
+          <h2>다른 PC에 설치하기</h2>
+          <div class="item">
+            <div class="text"><b>설치 파일 만들기</b><small>지금 쓰는 tubeSumm과 같은 버전의 설치 파일(.zip)을 받아요.<br>받은 사람은 압축을 풀고 크롬 확장 화면에서 설치해요.<br>로컬 AI를 쓰려면 setup 폴더의 <code>install-local-ai.cmd</code>를 한 번 실행해요.</small></div>
+            <div class="ctrl stack"><button type="button" class="btn main small" id="makeZip">설치 파일 받기</button><a class="btn small" id="guidePdf" href="guide/install-guide.pdf" download="tubeSumm-설치방법.pdf">설치 방법 PDF 받기</a></div>
+          </div>
+          <p class="hint" id="zipState" role="status"></p>
+        </div>
+        <div class="group">
+          <h2>버전</h2>
+          <div class="item">
+            <div class="text"><b>tubeSumm <span id="ver2"></span></b><small id="updText">새 버전이 나왔는지 확인할 수 있어요.</small></div>
+            <div class="ctrl stack"><button type="button" class="btn small" id="updCheck">업데이트 확인</button><a class="btn main small" id="updGet" href="#" target="_blank" rel="noopener" hidden>새 버전 받기</a></div>
+          </div>
+          <p class="hint" id="updHelp" hidden>받은 zip 의 압축을 기존 폴더에 덮어 풀고, 크롬 주소창에 <code>chrome://extensions</code> 를 입력해 tubeSumm 카드의 새로고침(↻) 버튼을 눌러요. 요약 기록은 그대로 남아요.</p>
+        </div>
+        <div class="group">
+          <h2>알림</h2>
+          <div class="item col">
+            <ol class="notes">
+              <li><b>개인정보</b>"요약하기"를 누르면 그 영상의 자막이 [요약할 AI]에서 고른 곳으로 전송돼요. 로컬 AI를 고르면 이 PC 밖으로 나가지 않아요. API 키는 이 PC의 크롬에만 저장되며 암호화되지 않아요. 공용 PC에서는 클라우드 키를 입력하지 마세요. 개발자 서버로 보내는 정보는 없고, 사용 기록을 수집하지 않아요. 업데이트 확인을 누르면 GitHub에서 새 버전 정보를 읽어요.</li>
+              <li><b>제휴·라이선스</b>tubeSumm은 비영리 개인 프로젝트이며 YouTube·Google·OpenAI·Anthropic·Ollama와 제휴나 보증 관계가 없어요. YouTube는 Google LLC의 상표예요. 클라우드 AI와 로컬 모델(Qwen 등)에는 각 제공자의 이용 약관·라이선스가 적용돼요. 글꼴(Pretendard)의 라이선스는 확장 폴더 안에 함께 들어 있어요.</li>
+            </ol>
+          </div>
+        </div>
+      </section>
+
+    </div>
+    <footer class="savebar">
+      <div class="state-text" id="saveState"><span class="dot"></span><span id="status" role="status">저장된 설정이에요.</span></div>
+      <button type="button" class="btn" id="test">연결 테스트</button>
+      <button type="button" class="btn main" id="save">저장</button>
+    </footer>
+  </main>
+</div>
+<script src="common.js"></script>
+<script src="dialog.js"></script>
+<script src="zip.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

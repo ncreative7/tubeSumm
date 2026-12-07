@@ -1,0 +1,136 @@
+/* tubeSumm 작업공간 — 설정 화면 안에 끼워 열리는 화면 (공용 디자인 theme.css 위)
+   위에서 아래: 제목 → [자료 목록 | 읽기] 두 칸. 두 칸은 각자 스크롤한다. */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+
+/* ---------- 제목 ---------- */
+.ws-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 40px 48px 0; }
+.ws-head h1 { font-size: 28px; font-weight: 700; line-height: 36px; letter-spacing: -.02em; }
+.ws-head p { margin-top: 6px; color: var(--sub); font-size: 15px; line-height: 22px; word-break: keep-all; }
+
+
+/* ---------- 두 칸 ---------- */
+.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: clamp(260px, 22%, 320px) minmax(0, 1fr); gap: 16px; padding: 20px 48px 24px; }
+.rail, .stage { min-height: 0; border: 1px solid var(--line); border-radius: 16px; background: var(--bg); }
+
+/* 목록 칸: 위(검색)는 고정, 목록만 스크롤 */
+.rail { display: flex; flex-direction: column; overflow: hidden; }
+.lib-top { flex: none; display: grid; gap: 10px; min-width: 0; padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+.lib-top > * { min-width: 0; }
+.lib-top input { width: 100%; }
+.search-field { position: relative; }
+.search-field input { padding-right: 40px; }
+.search-field input::-webkit-search-cancel-button { display: none; }
+.search-field .ic { position: absolute; right: 14px; top: 50%; width: 18px; height: 18px; margin-top: -9px; fill: none; stroke: var(--sub); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.rail-title { display: flex; align-items: baseline; gap: 8px; font-size: 16px; font-weight: 700; line-height: 22px; }
+.count { color: var(--sub); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.records { flex: 1; min-height: 0; display: grid; gap: 2px; align-content: start; padding: 8px 6px 8px 8px; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; }
+.rec { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; padding: 8px; text-align: left; border: 0; border-radius: 12px; background: transparent; cursor: pointer; transition: background-color .12s; }
+.rec-thumb { position: relative; display: grid; place-items: center; overflow: hidden; width: 88px; aspect-ratio: 16 / 9; border-radius: 8px; background: var(--chip); color: var(--sub); font-size: 11px; font-weight: 700; }
+.rec-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.rec-text { display: grid; gap: 4px; min-width: 0; }
+.has-note { display: inline-flex; margin-left: auto; color: var(--sub); }
+.has-note .ic { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.rail-head select { height: 30px; width: 144px; padding: 0 10px 0 12px; border-radius: 10px; font-size: 12px; }
+.rec:hover { background: var(--chip); }
+.rec[aria-current='true'] { background: var(--chip-hover); }
+.rec-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14px; font-weight: 600; line-height: 20px; word-break: keep-all; overflow-wrap: anywhere; }
+.rec-meta { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--sub); font-size: 12px; line-height: 18px; }
+.rec-meta span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.empty { padding: 28px 12px; color: var(--sub); text-align: center; word-break: keep-all; }
+.notice { margin: 0 0 16px; padding: 12px 16px; border-radius: 12px; background: var(--chip); color: var(--sub); font-size: 13px; line-height: 1.5; }
+
+/* 읽기 칸 */
+.stage { position: relative; container-type: inline-size; display: flex; flex-direction: column; overflow: hidden; padding: 28px 32px 20px; }
+.toast {
+  position: fixed; left: 50%; bottom: 24px; z-index: 20; transform: translateX(-50%);
+  max-width: min(560px, calc(100vw - 32px)); padding: 12px 18px; border-radius: 12px;
+  background: var(--fg); color: var(--bg); font-size: 14px; font-weight: 500; box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
+}
+.toast:empty { display: none; }
+.detail { flex: 1; min-height: 0; display: flex; flex-direction: column; width: 100%; overflow-wrap: anywhere; }
+.detail > .empty { padding-top: 80px; }
+.back { display: none; justify-self: start; margin: 0 0 4px -12px; }
+.doc-head { flex: none; display: grid; gap: 10px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+.doc-head .rec-meta { font-size: 13px; }
+.doc-head h2 { font-size: clamp(16px, 1.6vw, 20px); font-weight: 700; line-height: 1.3; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; text-wrap: balance; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+/* 본문 | 메모 두 칸. 본문만 스크롤하고, 스크롤바와 글 사이에 여백을 둔다 */
+.doc { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(240px, 24%, 320px); grid-template-rows: minmax(0, 1fr); gap: 28px; margin-top: 20px; }
+.doc > :first-child { min-height: 0; overflow-y: auto; padding-right: 22px; scrollbar-width: thin; scrollbar-gutter: stable; }
+.tabs { display: flex; gap: 24px; margin-bottom: 18px; overflow-x: auto; scrollbar-width: none; box-shadow: inset 0 -1px 0 var(--line); }
+.tab { flex: none; height: 42px; padding: 0 2px; border: 0; border-radius: 0; background: none; color: var(--sub); font-size: 14px; font-weight: 600; cursor: pointer; transition: color .12s; }
+.tab:hover { color: var(--fg); }
+.tab[aria-pressed='true'] { color: var(--fg); box-shadow: inset 0 -2px 0 var(--fg); }
+.read { max-width: 80ch; font-size: 15px; line-height: 25px; word-break: keep-all; overflow-wrap: anywhere; }
+.overview { margin-bottom: 20px; padding: 16px 18px; border-radius: 14px; background: var(--chip); }
+.overview h3 { margin-bottom: 6px; color: var(--sub); font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.overview p { font-size: 16px; line-height: 27px; }
+.points { display: grid; margin: 0; padding: 0 18px; list-style: none; counter-reset: p; }
+.points li { position: relative; padding: 12px 0 12px 40px; border-top: 1px solid var(--line); counter-increment: p; }
+.points li:first-child { border-top: 0; }
+.points li::before { content: counter(p, decimal-leading-zero); position: absolute; left: 0; top: 12px; color: var(--sub); font: 600 13px/25px var(--mono); }
+.entry { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.entry:first-child { border-top: 0; padding-top: 0; }
+.entry h3 { font-size: 16px; font-weight: 700; line-height: 24px; }
+.entry p { margin-top: 2px; color: var(--sub); font-size: 14px; line-height: 22px; white-space: pre-wrap; }
+.ref {
+  display: inline-flex; align-items: center; justify-content: center; align-self: start;
+  height: 30px; padding: 0 10px; border: 0; border-radius: 15px; margin-top: 1px;
+  background: var(--chip); color: var(--fg); font: 600 13px/1 var(--mono); font-variant-numeric: tabular-nums;
+  text-decoration: none; cursor: pointer; white-space: nowrap; transition: background-color .12s;
+}
+.ref:hover { background: var(--chip-hover); }
+
+/* 메모 */
+.note { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 0 0 0 24px; border-left: 1px solid var(--line); }
+.note h3 { font-size: 14px; font-weight: 700; }
+.memo-box { display: flex; align-items: flex-end; gap: 4px; padding: 4px 6px 4px 0; border: 1px solid var(--bd); border-radius: 12px; background: var(--bg); }
+.memo-box:focus-within { border-color: var(--fg); }
+.memo-box textarea { flex: 1; min-width: 0; display: block; align-self: stretch; height: 100%; min-height: 44px; padding: 10px 6px 10px 14px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; resize: none; scrollbar-width: thin; }
+.memo-box textarea:focus-visible { outline: 0; border: 0; box-shadow: none; }
+.memo-box .icon-btn { margin-bottom: 2px; }
+.memo-box .icon-btn.on { color: var(--fg); background: var(--chip); }
+.note-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.note-state { min-width: 0; color: var(--sub); font-size: 13px; }
+.note-state:empty { display: none; }
+.note-state.dirty { color: var(--fg); font-weight: 600; }
+
+/* 아이콘 버튼: 영상 페이지 패널과 같은 모양 */
+.tabbar { position: sticky; top: 0; z-index: 1; background: var(--bg); display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 18px; box-shadow: inset 0 -1px 0 var(--line); }
+.tabbar .tabs { flex: 1; min-width: 0; margin: 0; box-shadow: none; }
+.tabbar .actions { flex: none; margin: 0; gap: 2px; padding-bottom: 3px; }
+.icon-btn { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--sub); cursor: pointer; transition: background-color .12s, color .12s; }
+.icon-btn:hover { background: var(--chip); color: var(--fg); }
+.icon-btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px; }
+.icon-btn .ic { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.script-line { margin-top: 0 !important; color: var(--fg) !important; }
+
+/* ---------- 좁은 화면: 목록 ↔ 읽기 전환 ---------- */
+@media (max-width: 1100px) {
+  .doc { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 12px; }
+  .note { padding: 12px 0 0; border-left: 0; border-top: 1px solid var(--line); }
+  .memo-box textarea { height: 76px; resize: vertical; max-height: 40vh; }
+}
+@media (max-width: 900px) {
+  .ws-head { padding: 20px 16px 0; }
+  .ws-head h1 { font-size: 22px; line-height: 30px; }
+  .ws-head p { display: none; }
+  .ws-head { align-items: center; }
+  .shell { display: block; padding: 0 16px 16px; }
+  .rail, .stage { height: 100%; }
+  .stage { padding: 20px 16px 32px; }
+  body[data-view='list'] .stage { display: none; }
+  body[data-view='read'] .rail, body[data-view='read'] .ws-head { display: none; }
+  body[data-view='read'] .shell { padding-top: 16px; }
+  .back { display: inline-flex; }
+}
+@media (max-width: 520px) {
+  .entry { grid-template-columns: minmax(0, 1fr); }
+  .entry .ref { grid-row: 1; justify-self: start; margin-bottom: 4px; }
+  .actions .btn { flex: 1 1 auto; }
+}
+
+.txbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.txbar .btn { flex: none; }

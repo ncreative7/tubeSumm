@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tubeSumm 요약한 영상</title>
+  <link rel="stylesheet" href="theme.css">
+  <script src="theme-pref.js"></script>
+  <link rel="stylesheet" href="workspace.css">
+</head>
+<body data-view="list">
+  <header class="ws-head">
+    <div>
+      <h1>요약한 영상</h1>
+      <p>요약한 영상을 검색하고, 메모를 남겨요.</p>
+    </div>
+  </header>
+
+  <div class="shell">
+    <aside class="rail" aria-label="자료 목록">
+      <div class="lib-top">
+        <div class="rail-head">
+          <h2 id="libTitle" class="rail-title">내 자료 <span id="count" class="count"></span></h2>
+          <select id="sort" aria-label="정렬"><option value="new">최신순</option><option value="old">오래된순</option><option value="title">제목순</option><option value="memo">메모 있는 것 먼저</option></select>
+        </div>
+        <label class="sr" for="query">자료와 메모 검색</label>
+        <div class="search-field">
+          <input id="query" type="search" placeholder="자료와 메모 검색">
+          <svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        </div>
+      </div>
+      <div id="records" class="records" aria-labelledby="libTitle"></div>
+    </aside>
+
+    <main class="stage">
+      <p id="message" class="toast" role="status"></p>
+      <section id="detail" class="detail" aria-label="저장한 자료">
+        <p class="empty">저장한 요약이나 메모를 선택하면 여기에서 볼 수 있어요.</p>
+      </section>
+    </main>
+  </div>
+
+  <script src="common.js"></script>
+  <script src="dialog.js"></script>
+  <script type="module" src="workspace.js"></script>
+</body>
+</html>
