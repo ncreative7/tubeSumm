@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "zip": "https://github.com/ncreative7/tubeSumm/releases/download/v1.0.0/tubeSumm-1.0.0.zip",
-  "page": "https://github.com/ncreative7/tubeSumm/releases/tag/v1.0.0",
-  "notes": "첫 번째 버전"
+  "version": "1.0.1",
+  "zip": "https://github.com/ncreative7/tubeSumm/releases/download/v1.0.1/tubeSumm-1.0.1.zip",
+  "page": "https://github.com/ncreative7/tubeSumm/releases/tag/v1.0.1",
+  "notes": "새 버전 알림(아이콘 N), 스크립트 AI 번역, 요약 저장·속도 개선"
 }
