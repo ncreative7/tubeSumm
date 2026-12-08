@@ -1,5 +1,25 @@
 /* 팝업: 지금까지 만든 요약 기록 보기·내보내기·삭제 */
 const listEl = document.getElementById('list');
+const actionState = document.getElementById('actionState');
+
+function onAction(button, action) {
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    actionState.hidden = true;
+    try {
+      const message = await action();
+      if (typeof message === 'string') {
+        actionState.textContent = message;
+        actionState.hidden = false;
+      }
+    } catch (e) {
+      actionState.textContent = '요청을 처리하지 못했어요. ' + e.message;
+      actionState.hidden = false;
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
 
 async function allRecords(includeNotesOnly = false) {
   const all = await chrome.storage.local.get(null);
@@ -35,7 +55,7 @@ async function render() {
     const start = document.createElement('button');
     start.className = 'btn';
     start.textContent = '유튜브에서 시작하기';
-    start.addEventListener('click', () => chrome.tabs.create({ url: 'https://www.youtube.com/' }));
+    onAction(start, () => chrome.tabs.create({ url: 'https://www.youtube.com/' }));
     d.append(text, start);
     listEl.append(d);
     return;
@@ -63,30 +83,34 @@ async function render() {
     del.className = 'delete';
     del.textContent = '삭제';
     del.setAttribute('aria-label', `${t.textContent} 요약 삭제`);
-    del.addEventListener('click', async () => {
-      if (!confirm('선택한 영상 요약을 삭제할까요?')) return;
-      await chrome.storage.local.remove(TS.recordKey(r));
-      render();
+    onAction(del, async () => {
+      if (!confirm('선택한 영상의 요약·자막·번역·메모를 삭제할까요?')) return;
+      const key = TS.recordKey(r);
+      await chrome.storage.local.remove([key, 'note:' + key, 'tr:' + key, 'trx:' + key]);
+      await render();
+      return '기록을 삭제했어요.';
     });
     item.append(del);
     listEl.append(item);
   }
 }
 
-document.getElementById('expMd').addEventListener('click', async () => {
+onAction(document.getElementById('expMd'), async () => {
   const recs = await allRecords(true);
   download('tubeSumm-요약모음.md', recs.map((r) => TS.toMarkdown(r, r.note)).join('\n\n---\n\n'), 'text/markdown;charset=utf-8');
+  return '요약 모음 다운로드를 요청했어요.';
 });
-document.getElementById('expJson').addEventListener('click', async () => {
+onAction(document.getElementById('expJson'), async () => {
   download('tubeSumm-백업.json', JSON.stringify(await allRecords(true), null, 2), 'application/json');
+  return '백업 파일 다운로드를 요청했어요.';
 });
 // 작업공간은 설정 화면의 한 메뉴다
 function workspaceUrl(key) {
   return chrome.runtime.getURL('options.html') + '#workspace' + (key ? '/' + encodeURIComponent(key) : '');
 }
 
-document.getElementById('openWorkspace').addEventListener('click', () => chrome.tabs.create({ url: workspaceUrl() }));
-document.getElementById('opt').addEventListener('click', () => chrome.runtime.openOptionsPage());
+onAction(document.getElementById('openWorkspace'), () => chrome.tabs.create({ url: workspaceUrl() }));
+onAction(document.getElementById('opt'), () => chrome.runtime.openOptionsPage());
 
 render();
 
@@ -95,8 +119,6 @@ chrome.storage.local.get('upd:last').then(({ 'upd:last': last }) => {
   const now = chrome.runtime.getManifest().version;
   if (!last || TS.cmpVersion(last.version, now) <= 0) return;
   document.getElementById('updText').textContent = `새 버전 ${last.version}이 있어요. 지금은 ${now}이에요.`;
-  document.getElementById('updGo').addEventListener('click', () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL('options.html') + '#about' });
-  });
+  onAction(document.getElementById('updGo'), () => chrome.tabs.create({ url: chrome.runtime.getURL('options.html') + '#about' }));
   document.getElementById('upd').hidden = false;
 });

@@ -1,5 +1,13 @@
 /* 설정 화면 */
 const $ = (id) => document.getElementById(id);
+function onClickOnce(id, action) {
+  const button = $(id);
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try { await action(); }
+    finally { button.disabled = false; }
+  });
+}
 const FIELDS = ['provider', 'baseUrl', 'apiKey', 'model', 'lang', 'chunkChars'];
 const DEFAULTS = { ...TS.ollamaPreset, lang: 'ko' };
 const PRESETS = {
@@ -38,7 +46,10 @@ function go(raw) {
   if (location.hash !== '#' + page && !(arg && location.hash.startsWith('#' + page))) history.replaceState(null, '', '#' + page);
   document.querySelector('.scroller').scrollTop = 0;
   if (page === 'local') checkLocal();
-  if (page === 'about') { loadStats(); refreshFolder().catch(() => {}); }
+  if (page === 'about') {
+    loadStats();
+    refreshFolder().catch((e) => { $('folderState').textContent = '저장 폴더를 확인하지 못했어요. ' + e.message; });
+  }
 }
 
 // 작업공간은 처음 열 때만 불러온다. 자료 지정(record)이 달라지면 다시 연다
@@ -120,6 +131,7 @@ function checkUrl(v) {
   if (!v.baseUrl) return;
   let u;
   try { u = new URL(v.baseUrl); } catch { throw new Error('서버 주소 형식이 올바르지 않아요. 예: http://192.168.0.10:8000/v1'); }
+  TS.checkKeyTransport(v);
   if (!/^https?:$/.test(u.protocol)) throw new Error('서버 주소는 http:// 또는 https:// 로 시작해야 해요.');
 }
 
@@ -150,7 +162,6 @@ async function ensurePermission(baseUrl) {
   if (!baseUrl) return true;
   let origin;
   try { origin = new URL(baseUrl).origin + '/*'; } catch (e) { throw new Error('서버 주소 형식이 올바르지 않아요.'); }
-  if (await chrome.permissions.contains({ origins: [origin] })) return true;
   const ok = await chrome.permissions.request({ origins: [origin] });
   if (!ok) throw new Error('이 서버에 접속할 권한을 허용해야 사용할 수 있어요.');
   return true;
@@ -389,7 +400,18 @@ async function checkLocal(quiet) {
 }
 
 // 설치 파일 폴더 찾기: 크롬 확장 화면(이 확장의 세부정보)을 연다. 거기의 "다음에서 로드됨" 경로를 누르면 폴더가 열린다
-$('openExtFolder').addEventListener('click', () => chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` }));
+function shareZipUrl() {
+  const version = chrome.runtime.getManifest().version;
+  return 'https://github.com/ncreative7/tubeSumm/releases/download/v' + version + '/tubeSumm-' + version + '.zip';
+}
+onClickOnce('openExtFolder', async () => {
+  try {
+    const { installType } = await chrome.management.getSelf();
+    const manager = navigator.userAgent.includes('Edg/') ? 'edge://extensions/' : 'chrome://extensions/';
+    const url = installType === 'development' ? manager + '?id=' + chrome.runtime.id : shareZipUrl();
+    await chrome.tabs.create({ url });
+  } catch (e) { $('offHint').textContent = '설치 안내를 열지 못했어요. ' + e.message; }
+});
 
 function renderModels(list) {
   const local = $('provider').value === 'ollama';
@@ -508,7 +530,7 @@ async function pull(id) {
   }
 }
 
-$('recheck').addEventListener('click', checkLocal);
+onClickOnce('recheck', () => checkLocal(false));
 
 /* ---------- 정보와 데이터 ---------- */
 
@@ -527,18 +549,33 @@ $('ver').textContent = $('ver2').textContent = chrome.runtime.getManifest().vers
 /* ---------- 자동 업데이트 ---------- */
 
 let unpacked = false;
+let connectedExtFolder = null;
+let extPermission = 'none';
 
 async function refreshUpdateStatus() {
   if (!unpacked) return;
   const { 'upd:last': info, 'upd:error': error } = await chrome.storage.local.get(['upd:last', 'upd:error']);
-  const { state } = await TSFolder.perm('ext', false);
+  if (TS.windowsUpdates()) {
+    $('updText').textContent = error ? '자동 업데이트를 확인하지 못했어요. ' + error
+      : info ? '설치된 버전 ' + chrome.runtime.getManifest().version + ' · 마지막 확인 ' + new Date(info.at).toLocaleString()
+      : 'Windows 설치 프로그램이 새 버전을 자동으로 확인해요.';
+    return;
+  }
+  const { h, state } = await TSFolder.perm('ext', false);
+  connectedExtFolder = h;
+  extPermission = state;
   const newer = info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) > 0;
   $('navUpd').hidden = !newer;
-  $('updApply').textContent = state === 'prompt' ? '폴더 다시 허용' : '업데이트 폴더 연결';
+  const label = state === 'prompt' ? '폴더 다시 허용' : state === 'granted' ? '업데이트 폴더 변경' : '업데이트 폴더 연결';
+  $('updApply').textContent = label;
+  $('welcomeConnect').textContent = label;
   $('updHelp').textContent = state === 'granted'
     ? '브라우저를 켤 때와 12시간마다 새 버전을 확인하고 자동으로 설치해요. 지금 보려면 [업데이트 확인]을 눌러요.'
     : '[업데이트 확인]을 눌러 새 버전이 있으면 설치할 수 있어요. 처음 한 번은 설치할 때 압축을 푼 폴더(manifest.json이 있는 폴더)를 골라야 해요. 미리 [업데이트 폴더 연결]을 해 두면 새 버전이 나올 때 알아서 설치해요.';
-  $('updText').textContent = newer ? '새 버전 ' + info.version + '이 있어요.' : info ? '최신 버전이에요.' : '새 버전이 나왔는지 확인할 수 있어요.';
+  const ahead = info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) < 0;
+  $('updText').textContent = newer ? '새 버전 ' + info.version + '이 있어요.'
+    : ahead ? '현재 설치한 버전이 공개 버전 ' + info.version + '보다 높아요.'
+    : info ? '최신 버전이에요.' : '새 버전이 나왔는지 확인할 수 있어요.';
   // 진행·완료 안내는 그대로 두고, 오류만 보여 주거나 지난 오류를 지운다
   if (error) {
     $('updState').className = 'hint bad';
@@ -550,11 +587,15 @@ async function refreshUpdateStatus() {
 }
 
 // 설치 폴더를 연결한다. 이미 허용돼 있으면 그대로 쓰고, 아니면 허용창이나 폴더 선택창을 띄운다 (버튼을 누른 직후에만 가능)
-async function connectExtFolder() {
-  const permission = await TSFolder.perm('ext', false);
-  let h = permission.state === 'prompt' ? (await TSFolder.perm('ext', true)).h : permission.h;
-  if (!h || await h.queryPermission({ mode: 'readwrite' }) !== 'granted') {
-    h = await showDirectoryPicker({ id: 'tubesumm-ext', mode: 'readwrite' });
+async function connectExtFolder(choose = true) {
+  // 폴더 선택은 클릭 시점에 열어야 한다. 저장소 조회를 먼저 기다리지 않는다.
+  const reuse = connectedExtFolder && (extPermission === 'prompt' || (!choose && extPermission === 'granted'));
+  const h = reuse ? connectedExtFolder :
+    await showDirectoryPicker({ id: 'tubesumm-ext', mode: 'readwrite', startIn: 'documents' });
+  if (reuse && extPermission === 'prompt' && await h.requestPermission({ mode: 'readwrite' }) !== 'granted') {
+    extPermission = 'denied';
+    $('updApply').textContent = $('welcomeConnect').textContent = '업데이트 폴더 연결';
+    throw new Error('업데이트 폴더의 쓰기 권한을 허용해야 자동으로 설치할 수 있어요.');
   }
   const current = chrome.runtime.getManifest();
   let selected;
@@ -562,30 +603,33 @@ async function connectExtFolder() {
   catch { /* 폴더에 매니페스트 파일이 없는 경우 */ }
   if (selected?.name !== current.name || selected?.version !== current.version) throw new Error('현재 설치한 tubeSumm 폴더를 골라 주세요.');
   await TSFolder.setHandle('ext', h);
+  connectedExtFolder = h;
+  extPermission = 'granted';
 }
 
 // 새 버전을 받아 설치한다 (설치가 끝나면 확장이 스스로 다시 불러온다)
-async function startUpdate() {
-  $('updState').className = 'hint';
-  $('updState').textContent = '업데이트하는 중이에요. 잠시만 기다려 주세요…';
+async function startUpdate(status = $('updState'), alreadyConnected = false) {
+  status.className = 'hint';
+  status.textContent = alreadyConnected ? '폴더를 연결했어요. 지금 새 버전을 확인하고 있어요…' : '업데이트하는 중이에요. 잠시만 기다려 주세요…';
   try {
-    await connectExtFolder();
-    const result = await chrome.runtime.sendMessage({ type: 'applyUpdate' });
+    if (!alreadyConnected) await connectExtFolder(false);
+    const result = await chrome.runtime.sendMessage({ type: 'applyUpdate', force: alreadyConnected });
     if (!result?.ok) throw new Error(result?.error || '업데이트하지 못했어요.');
-    $('updState').className = 'hint ok';
-    $('updState').textContent = '업데이트했어요. 요약·번역 중인 것이 있으면 끝난 뒤에 다시 불러와요.';
+    status.className = 'hint ok';
+    status.textContent = !result.info ? '진행 중인 업데이트를 마무리하고 있어요.'
+      : TS.cmpVersion(result.info.version, chrome.runtime.getManifest().version) > 0
+      ? '새 파일을 설치했어요. 요약·번역 중인 것이 있으면 끝난 뒤에 다시 불러와요.' : '자동 업데이트를 연결했어요. 현재 설치할 새 버전이 없어요.';
+    return true;
   } catch (e) {
     // 설치 직후 확장이 다시 불러와지면 응답이 끊긴다. 이것은 실패가 아니다
     if (/message port closed|Extension context invalidated|Receiving end does not exist/i.test(String(e.message))) {
-      $('updState').className = 'hint ok';
-      $('updState').textContent = '업데이트했어요. 잠시 뒤 다시 불러와요.';
+      status.className = 'hint';
+      status.textContent = '연결이 종료됐어요. 다시 열린 설정 화면에서 설치된 버전을 확인해 주세요.';
       return;
     }
-    if (e.name === 'AbortError') { $('updState').textContent = '폴더 선택을 취소했어요.'; return; }
-    $('updState').className = 'hint bad';
-    $('updState').textContent = '업데이트하지 못했어요. ' + e.message;
-  } finally {
-    await refreshUpdateStatus().catch(() => {});
+    if (e.name === 'AbortError') { status.textContent = '폴더 선택을 취소했어요.'; return; }
+    status.className = 'hint bad';
+    status.textContent = '업데이트하지 못했어요. ' + e.message;
   }
 }
 
@@ -599,7 +643,7 @@ async function checkUpdate() {
     if (!result?.ok) throw new Error(result?.error || '버전을 확인하지 못했어요.');
     await refreshUpdateStatus();
     const info = result.info;
-    if (info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) > 0) {
+    if (!TS.windowsUpdates() && info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) > 0) {
       const yes = await TSDialog.confirm({ title: '', message: '최신버전이 있습니다.\n업데이트 할까요?', ok: '확인', cancel: '취소' });
       if (yes) await startUpdate();
     }
@@ -612,21 +656,31 @@ async function checkUpdate() {
 $('updCheck').addEventListener('click', checkUpdate);
 
 // [업데이트 폴더 연결]: 설치 폴더를 미리 연결해 두면 새 버전을 알아서 설치한다
-$('updApply').addEventListener('click', async () => {
+async function pickUpdateFolder(button, status) {
+  button.disabled = true;
+  status.className = 'hint';
+  status.textContent = '브라우저의 폴더 선택 창에서 설치할 때 압축을 푼 폴더를 골라 주세요.';
   try {
     await connectExtFolder();
     await refreshUpdateStatus();
-    $('updState').className = 'hint ok';
-    $('updState').textContent = '연결했어요. 새 버전이 나오면 자동으로 설치해요.';
+    return await startUpdate(status, true);
   } catch (e) {
-    if (e.name === 'AbortError') return;
-    $('updState').className = 'hint bad';
-    $('updState').textContent = e.message;
+    status.className = 'hint bad';
+    status.textContent = e.name === 'AbortError'
+      ? '폴더가 연결되지 않았어요. 설치 폴더는 문서 등의 하위 폴더에 두세요. AppData와 Windows 폴더는 크롬이 차단해요.'
+      : e.name === 'SecurityError' || e.name === 'NotAllowedError'
+        ? '브라우저가 폴더 선택이나 쓰기 권한을 허용하지 않았어요. 이 설정 탭에서 [업데이트 폴더 연결]을 다시 눌러 주세요.'
+        : e.message;
+    return false;
+  } finally {
+    button.disabled = false;
   }
-});
+}
+$('updApply').addEventListener('click', () => pickUpdateFolder($('updApply'), $('updState')));
 
 // 처음 설정 화면의 [업데이트 폴더 연결] 안내: 압축을 풀어 설치한 확장에서 아직 연결 전일 때만, 나중에를 누르기 전까지 보여 준다
 async function refreshWelcomeUpdate() {
+  if (TS.windowsUpdates()) { $('welcomeUpd').hidden = true; return; }
   if (!unpacked || welcomeUpdDone) { if (!unpacked) $('welcomeUpd').hidden = true; return; }
   const { state } = await TSFolder.perm('ext', false);
   const { 'ui:updHint': skip } = await chrome.storage.local.get('ui:updHint');
@@ -634,17 +688,9 @@ async function refreshWelcomeUpdate() {
 }
 let welcomeUpdDone = false;
 $('welcomeConnect').addEventListener('click', async () => {
-  const msg = $('welcomeUpdState');
-  try {
-    await connectExtFolder();
+  if (await pickUpdateFolder($('welcomeConnect'), $('welcomeUpdState'))) {
     welcomeUpdDone = true;
     $('welcomeUpdActs').hidden = true;
-    msg.textContent = '연결했어요. 새 버전이 나오면 자동으로 설치해요.';
-    await refreshUpdateStatus();
-    setTimeout(() => { $('welcomeUpd').hidden = true; }, 5000);
-  } catch (e) {
-    if (e.name === 'AbortError') return;
-    msg.textContent = e.message;
   }
 });
 $('welcomeSkip').addEventListener('click', async () => {
@@ -654,8 +700,16 @@ $('welcomeSkip').addEventListener('click', async () => {
 
 chrome.management.getSelf().then(({ installType }) => {
   unpacked = installType === 'development';
-  $('updCheck').hidden = $('updApply').hidden = !unpacked;
-  $('updHelp').hidden = !unpacked;
+  if (!unpacked) {
+    $('localSource').textContent = '공개 설치 파일을 받아 압축을 풀어 주세요.';
+    $('localRun').textContent = 'setup 폴더에서 터미널을 열고 다음 명령을 실행해요: ';
+    const cmd = document.createElement('code');
+    cmd.textContent = '.\\install-local-ai.cmd -BrowserExtensionId ' + chrome.runtime.id;
+    $('localRun').append(cmd);
+    $('openExtFolder').textContent = '공개 설치 파일 받기';
+  }
+  $('updCheck').hidden = !unpacked;
+  $('updApply').hidden = $('updHelp').hidden = !unpacked || TS.windowsUpdates();
   if (unpacked) refreshUpdateStatus().catch(() => {});
   else $('updText').textContent = '브라우저가 새 버전을 자동으로 설치해요.';
   refreshWelcomeUpdate().catch(() => {});
@@ -692,13 +746,14 @@ async function withAutoModel(v) {
   return v;
 }
 
-$('save').addEventListener('click', async () => {
+onClickOnce('save', async () => {
   try {
     let v = read();
     if (v.provider !== 'anthropic' && !v.baseUrl) throw new Error(curKind === 'server' ? '서버 AI 주소를 입력해 주세요.' : '서버 주소를 입력해 주세요. (요약할 AI → 연결 세부 설정)');
     checkUrl(v);
     if (curKind === 'cloud' && !v.apiKey) throw new Error('클라우드 AI는 API 키가 필요해요. 요약할 AI 카드나 연결 세부 설정에서 입력해 주세요.');
     if (v.chunkChars < 3000 || v.chunkChars > 200000) throw new Error('한 번에 보낼 자막 길이는 3000~200000 글자로 입력해 주세요. ([요약 방식])');
+    say('설정과 접속 권한을 확인하는 중…');
     await ensurePermission(v.baseUrl || (v.provider === 'anthropic' ? 'https://api.anthropic.com' : ''));
     v = await withAutoModel(v);
     if (!v.model) throw new Error(v.provider === 'ollama' ? '사용할 로컬 모델을 골라 주세요. 없으면 요약할 AI 카드의 [모델 관리·설치]에서 먼저 내려받으세요.' : '모델 이름을 입력해 주세요. (연결 세부 설정의 "목록 불러오기"로 고를 수 있어요)');
@@ -710,7 +765,7 @@ $('save').addEventListener('click', async () => {
   } catch (e) { say(e.message, false); }
 });
 
-$('loadModels').addEventListener('click', async () => {
+onClickOnce('loadModels', async () => {
   try {
     const v = read();
     if (v.provider !== 'anthropic' && !v.baseUrl) throw new Error('서버 주소를 먼저 입력해 주세요.');
@@ -739,7 +794,7 @@ $('loadModels').addEventListener('click', async () => {
   } catch (e) { say(e.message, false); }
 });
 
-$('test').addEventListener('click', async () => {
+onClickOnce('test', async () => {
   try {
     let v = read();
     if (v.provider !== 'anthropic' && !v.baseUrl) throw new Error('서버 주소를 먼저 입력해 주세요.');
@@ -772,12 +827,24 @@ $('makeZip').addEventListener('click', async () => {
   state.className = 'hint';
   state.textContent = '파일을 모으는 중…';
   try {
+    if ((await chrome.management.getSelf()).installType !== 'development') {
+      await chrome.tabs.create({ url: shareZipUrl() });
+      state.textContent = '공개 릴리스의 설치 파일을 열었어요.';
+      return;
+    }
     const list = await (await fetch(chrome.runtime.getURL('filelist.json'))).json();
     const entries = [];
     for (const name of list) {
       const res = await fetch(chrome.runtime.getURL(name));
       if (!res.ok) throw new Error(name + ' 파일을 읽지 못했어요.');
-      entries.push({ name, data: new Uint8Array(await res.arrayBuffer()) });
+      if (name === 'manifest.json' && TS.windowsUpdates()) {
+        const manifest = await res.json();
+        delete manifest.version_name;
+        manifest.permissions = manifest.permissions.filter(permission => permission !== 'nativeMessaging');
+        entries.push({ name, data: new TextEncoder().encode(JSON.stringify(manifest, null, 2)) });
+      } else {
+        entries.push({ name, data: new Uint8Array(await res.arrayBuffer()) });
+      }
     }
     state.textContent = `압축하는 중… (파일 ${entries.length}개)`;
     const blob = await TSZip.build(entries);
@@ -797,9 +864,11 @@ $('makeZip').addEventListener('click', async () => {
 
 /* ---------- 저장 폴더 ---------- */
 // 기록·설정을 사용자가 고른 폴더에도 파일로 남겨, 확장을 지우고 다시 설치해도 되돌릴 수 있게 한다
+let backupFolder = { h: null, state: 'none' };
 async function refreshFolder() {
   const st = $('folderState');
   const { h, state } = await TSFolder.perm('data', false);
+  backupFolder = { h, state };
   const flags = await chrome.storage.local.get(['folder:pending', 'folder:err']);
   $('folderSave').hidden = $('folderLoad').hidden = !h;
   if (!h) {
@@ -815,7 +884,10 @@ async function refreshFolder() {
     st.className = flags['folder:err'] ? 'hint bad' : 'hint ok';
     st.textContent = flags['folder:err'] ? '폴더에 저장하지 못했어요: ' + flags['folder:err'] : '요약할 때마다 이 폴더에 자동으로 저장돼요.';
     // 허용이 풀려 있는 동안 못 남긴 기록이 있으면 지금 한꺼번에 저장한다
-    if (flags['folder:pending']) { try { await TSFolder.saveAll(h); } catch { /* 다음에 다시 */ } }
+    if (flags['folder:pending']) {
+      try { await TSFolder.saveAll(h); }
+      catch (e) { st.className = 'hint bad'; st.textContent = '밀린 기록을 저장하지 못했어요. ' + e.message; }
+    }
   } else {
     $('folderPick').textContent = '폴더 다시 허용';
     st.className = 'hint bad';
@@ -826,13 +898,13 @@ async function refreshFolder() {
 async function offerRestore(h) {
   const items = await TSFolder.readAll(h);
   const have = await chrome.storage.local.get(items.map((i) => i.key));
-  const missing = items.filter((i) => /^summ:/.test(i.key) && !(i.key in have)).length;
+  const missing = items.filter((i) => i.key !== 'settings' && !(i.key in have)).length;
   // 설정은 지금 크롬에 있는 것과 다를 때만 불러올 거리로 센다 (같은데 매번 묻지 않는다)
   const cur = (await chrome.storage.local.get('settings')).settings;
-  const hasSettings = items.some((i) => i.key === 'settings' && JSON.stringify(i.value) !== JSON.stringify(cur));
+  const hasSettings = items.some((i) => i.key === 'settings' && (i.value?.apiKey || JSON.stringify({ ...i.value, apiKey: '' }) !== JSON.stringify({ ...cur, apiKey: '' })));
   if (!missing && !hasSettings) return false;
-  const ok = await TSDialog.confirm({ title: '폴더에 저장된 기록이 있어요', message: `영상 요약 ${missing}개${hasSettings ? '와 저장된 설정(요약할 AI·API 키)' : ''}을 불러올까요?\n지금 크롬에 있는 기록은 그대로 두고 없는 것만 채워요.${hasSettings ? ' 설정은 폴더에 저장된 값으로 바뀌어요.' : ''}`, ok: '불러오기', cancel: '불러오지 않기' });
-  if (!ok) return false;
+  const ok = await TSDialog.confirm({ title: '폴더에 저장된 기록이 있어요', message: `저장 항목 ${missing}개${hasSettings ? '와 저장된 AI 설정' : ''}을 불러올까요?\n지금 크롬에 있는 기록은 그대로 두고 없는 것만 채워요.${hasSettings ? ' 설정은 폴더에 저장된 값으로 바뀌어요.' : ''}`, ok: '불러오기', cancel: '불러오지 않기' });
+  if (!ok) return null;
   const r = await TSFolder.loadAll(h, hasSettings);
   $('folderState').className = 'hint ok';
   $('folderState').textContent = `영상 요약 ${r.rec}개${r.settings ? '와 설정' : ''}을 불러왔어요.`;
@@ -841,41 +913,62 @@ async function offerRestore(h) {
   return true;
 }
 
-$('folderPick').addEventListener('click', async () => {
+function onBackupAction(id, action) {
+  const controls = ['folderPick', 'folderSave', 'folderLoad'].map($);
+  $(id).addEventListener('click', async () => {
+    controls.forEach((button) => { button.disabled = true; });
+    try { await action(); }
+    finally { controls.forEach((button) => { button.disabled = false; }); }
+  });
+}
+onBackupAction('folderPick', async () => {
   const st = $('folderState');
   try {
-    let { h, state } = await TSFolder.perm('data', true); // 이미 고른 폴더면 허용창만 띄운다
-    if (!h || state !== 'granted') {
-      h = await showDirectoryPicker({ id: 'tubesumm-data', mode: 'readwrite' });
-      await TSFolder.setHandle('data', h);
+    const previous = backupFolder;
+    if (previous.state === 'prompt') {
+      st.textContent = '브라우저에서 폴더 쓰기 권한을 허용해 주세요.';
+      if (await previous.h.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('폴더 쓰기 권한이 필요해요.');
+      await refreshFolder();
+      return;
     }
+    st.textContent = '기록을 저장할 폴더를 선택해 주세요.';
+    const h = await showDirectoryPicker({ id: 'tubesumm-data', mode: 'readwrite', startIn: 'documents' });
+    const sameFolder = h === previous.h || (previous.h && await h.isSameEntry(previous.h));
     const restored = await offerRestore(h);
-    const n = await TSFolder.saveAll(h);
+    if (restored === null) { st.textContent = '폴더 연결을 취소했어요.'; return; }
+    await TSFolder.setHandle('data', h);
+    const n = await TSFolder.saveAll(h, Boolean(sameFolder));
     await refreshFolder();
     if (!restored) { st.className = 'hint ok'; st.textContent = `이 폴더에 저장했어요. (기록 ${n}개)`; }
   } catch (e) {
-    if (e && e.name === 'AbortError') return;
+    if (e.name === 'AbortError') { st.textContent = '폴더 선택을 취소했어요.'; return; }
     st.className = 'hint bad';
     st.textContent = '폴더를 쓸 수 없어요: ' + (e && e.message || e);
   }
 });
-$('folderSave').addEventListener('click', async () => {
+async function writableBackupFolder() {
+  const h = backupFolder.h;
+  if (!h || await h.requestPermission({ mode: 'readwrite' }) !== 'granted') throw new Error('저장 폴더의 쓰기 권한을 허용해 주세요.');
+  return h;
+}
+onBackupAction('folderSave', async () => {
   const st = $('folderState');
   try {
-    const { h, state } = await TSFolder.perm('data', true);
-    if (!h || state !== 'granted') throw new Error('폴더 쓰기가 허용되지 않았어요.');
+    st.textContent = '기록을 저장하는 중이에요.';
+    const h = await writableBackupFolder();
     const n = await TSFolder.saveAll(h);
     await refreshFolder();
     st.className = 'hint ok';
     st.textContent = `지금 저장했어요. (기록 ${n}개)`;
   } catch (e) { st.className = 'hint bad'; st.textContent = '저장하지 못했어요: ' + (e && e.message || e); }
 });
-$('folderLoad').addEventListener('click', async () => {
+onBackupAction('folderLoad', async () => {
   const st = $('folderState');
   try {
-    const { h, state } = await TSFolder.perm('data', true);
-    if (!h || state !== 'granted') throw new Error('폴더 쓰기가 허용되지 않았어요.');
-    if (!(await offerRestore(h))) { st.className = 'hint'; st.textContent = '불러올 새 기록이 없어요.'; }
+    st.textContent = '저장 폴더를 읽는 중이에요.';
+    const h = await writableBackupFolder();
+    const restored = await offerRestore(h);
+    if (!restored) { st.className = 'hint'; st.textContent = restored === null ? '불러오기를 취소했어요.' : '불러올 새 기록이 없어요.'; }
   } catch (e) { st.className = 'hint bad'; st.textContent = '불러오지 못했어요: ' + (e && e.message || e); }
 });
 

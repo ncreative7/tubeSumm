@@ -49,19 +49,25 @@ globalThis.TSFolder = (() => {
     for (const [k, v] of map) {
       const dir = await dirFor(root, k);
       if (v === undefined) {
-        try { await dir.removeEntry(fileOf(k)); } catch { /* 없던 파일 */ }
+        try { await dir.removeEntry(fileOf(k)); } catch (e) { if (e.name !== 'NotFoundError') throw e; }
       } else {
-        await writeText(dir, fileOf(k), JSON.stringify({ key: k, value: v }));
+        await writeText(dir, fileOf(k), JSON.stringify({ key: k, value: k === 'settings' ? { ...v, apiKey: '' } : v }));
         n++;
       }
     }
     return n;
   }
   // 지금 크롬에 있는 항목을 모두 저장한다 (폴더의 파일을 지우지는 않는다)
-  async function saveAll(root) {
+  async function saveAll(root, replayDeletes = true) {
     const all = await chrome.storage.local.get(null);
     const map = new Map(Object.keys(all).filter(isSaved).map((k) => [k, all[k]]));
+    const deleted = Object.keys(all).filter((k) => k.startsWith('folder:deleted:'));
+    for (const marker of deleted) {
+      const key = marker.slice('folder:deleted:'.length);
+      if (replayDeletes && isSaved(key) && !(key in all)) map.set(key, undefined);
+    }
     const n = await saveMap(root, map);
+    if (deleted.length) await chrome.storage.local.remove(deleted);
     await chrome.storage.local.remove(['folder:pending', 'folder:err']);
     return n;
   }
@@ -89,7 +95,10 @@ globalThis.TSFolder = (() => {
     const put = {};
     let rec = 0;
     for (const i of items) {
-      if (i.key === 'settings') { if (includeSettings) put.settings = i.value; continue; }
+      if (i.key === 'settings') { if (includeSettings) {
+        const sameServer = have.settings?.provider === i.value.provider && have.settings?.baseUrl === i.value.baseUrl;
+        put.settings = { ...i.value, apiKey: sameServer ? have.settings.apiKey : '' };
+      } continue; }
       if (!(i.key in have)) { put[i.key] = i.value; if (/^summ:/.test(i.key)) rec++; }
     }
     if (Object.keys(put).length) await chrome.storage.local.set(put);

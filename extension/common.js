@@ -1,5 +1,15 @@
 /* 공통 함수: 화면(content)·백그라운드·팝업이 같이 쓴다 */
 globalThis.TS = {
+  windowsUpdates() {
+    return chrome.runtime.getManifest().version_name?.endsWith(' (Windows)') === true;
+  },
+  checkKeyTransport(cfg) {
+    if (!cfg.apiKey || !cfg.baseUrl) return;
+    const url = new URL(cfg.baseUrl);
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) {
+      throw new Error('API 키를 전송할 외부 서버는 HTTPS 주소를 사용해 주세요.');
+    }
+  },
   languages: { ko: '한국어', en: 'English', ja: '日本語', zh: '简体中文', es: 'Español', fr: 'Français', de: 'Deutsch' },
 
   ollamaPreset: {

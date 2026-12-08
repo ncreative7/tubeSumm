@@ -3,7 +3,7 @@
 # 옵션: -Model qwen3.5:4b  모델 지정        -Yes        묻지 않고 추천 모델
 #       -CheckOnly        바꾸지 않고 점검   -Uninstall  tubeSumm 로컬 AI 지우기
 #       -Test -InstallRoot <폴더> -Port <번호>  개발 시험용: 사용자 설정·자동 실행을 건드리지 않고 별도 폴더·포트에 설치
-param([string]$Model, [switch]$Yes, [switch]$CheckOnly, [switch]$Uninstall, [switch]$Test, [string]$InstallRoot, [int]$Port = 11434)
+param([string]$Model, [switch]$Yes, [switch]$CheckOnly, [switch]$Uninstall, [switch]$Test, [string]$InstallRoot, [int]$Port = 11434, [ValidatePattern('^[a-p]{32}$')][string]$BrowserExtensionId)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -13,7 +13,17 @@ trap { Write-Host ''; Write-Host "  × $($_.Exception.Message)" -ForegroundColor
 
 if (-not $InstallRoot) { $InstallRoot = Join-Path $env:LOCALAPPDATA 'tubeSumm\Ollama' }
 $api = "http://127.0.0.1:$Port"
-$extOrigin = 'chrome-extension://*'
+# Chromium uses the UTF-16 Windows path to identify an unpacked extension.
+$extensionPath = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
+if ($extensionPath -cmatch '^[a-z]:') { $extensionPath = $extensionPath.Substring(0,1).ToUpperInvariant() + $extensionPath.Substring(1) }
+$sha = [Security.Cryptography.SHA256]::Create()
+try { $digest = $sha.ComputeHash([Text.Encoding]::Unicode.GetBytes($extensionPath)) } finally { $sha.Dispose() }
+$extensionId = -join $(foreach ($byte in $digest[0..15]) {
+  [char](97 + ($byte -shr 4))
+  [char](97 + ($byte -band 15))
+})
+if ($BrowserExtensionId) { $extensionId = $BrowserExtensionId }
+$extOrigin = 'chrome-extension://' + $extensionId
 $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $runName = 'tubeSumm Local AI'
 # 확장 설정 화면(common.js localModels)과 같은 목록
@@ -31,7 +41,7 @@ function Say($text) { Write-Host "  $text" }
 # 0 = 꺼짐, 200 = 정상, 403 = 켜져 있지만 크롬 확장 접속 차단
 function Get-OllamaStatus {
   try {
-    $r = Invoke-WebRequest "$api/api/version" -UseBasicParsing -TimeoutSec 3 -Headers @{ Origin = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' }
+    $r = Invoke-WebRequest "$api/api/version" -UseBasicParsing -TimeoutSec 3 -Headers @{ Origin = $extOrigin }
     return [int]$r.StatusCode
   } catch {
     if ($_.Exception.Response) { return [int]$_.Exception.Response.StatusCode }
@@ -50,7 +60,7 @@ function Wait-Ollama([int]$seconds) {
 
 # 한글이 깨지지 않게 UTF-8로 주고받는 JSON 요청
 function Invoke-Json($url, $body, [int]$timeout = 30) {
-  $req = @{ Uri = $url; UseBasicParsing = $true; TimeoutSec = $timeout; Headers = @{ Origin = 'chrome-extension://abcdefghijklmnopabcdefghijklmnop' } }
+  $req = @{ Uri = $url; UseBasicParsing = $true; TimeoutSec = $timeout; Headers = @{ Origin = $extOrigin } }
   if ($body) {
     $req.Method = 'Post'
     $req.ContentType = 'application/json; charset=utf-8'
@@ -93,7 +103,8 @@ function Install-Portable {
   try {
     $rel = Invoke-RestMethod 'https://api.github.com/repos/ollama/ollama/releases/latest' -Headers @{ 'User-Agent' = 'tubeSumm-setup' } -TimeoutSec 30
     $tag = $rel.tag_name
-    $size = [long](($rel.assets | Where-Object { $_.name -eq $asset } | Select-Object -First 1).size)
+    $releaseAsset = $rel.assets | Where-Object { $_.name -eq $asset } | Select-Object -First 1
+    $size = [long]$releaseAsset.size
   } catch {}
   $url = if ($tag) { "https://github.com/ollama/ollama/releases/download/$tag/$asset" } else { "https://github.com/ollama/ollama/releases/latest/download/$asset" }
   if (-not $tag) { $tag = 'latest' }
@@ -122,6 +133,7 @@ function Install-Portable {
     if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
     foreach ($ln in ($sums -split "`n")) { if ($ln.Trim() -match '^([0-9a-fA-F]{64})\s+\*?(?:\./)?(.+)$' -and $Matches[2] -eq $asset) { $want = $Matches[1].ToLower() } }
   } catch {}
+  if (-not $want -and $releaseAsset.digest -match '^sha256:([a-fA-F0-9]{64})$') { $want = $Matches[1].ToLower() }
   if (-not $want) { throw '공식 체크섬을 확인하지 못해 설치를 멈췄어요. 인터넷 연결을 확인하고 다시 실행해 주세요.' }
   Say '내려받은 파일을 공식 체크섬과 비교하는 중…'
   $got = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
@@ -265,6 +277,13 @@ if ($Test) {
     if ((Get-ItemProperty -Path $runKey -Name $runName -ErrorAction SilentlyContinue).$runName) { Say-Ok 'PC를 켤 때 자동으로 켜져요.' } else { Say-Warn 'PC를 켤 때 자동으로 켜지지 않아요.' }
   }
 } else {
+  if (Test-Path (Join-Path $InstallRoot 'start-hidden.vbs')) {
+    $origins = [Environment]::GetEnvironmentVariable('OLLAMA_ORIGINS', 'User')
+    if (($origins -split ',') -contains 'chrome-extension://*') {
+      $specific = ($origins -split ',' | Where-Object { $_ -and $_ -ne 'chrome-extension://*' }) -join ','
+      [Environment]::SetEnvironmentVariable('OLLAMA_ORIGINS', $specific, 'User')
+    }
+  }
   $originChanged = Add-UserEnv 'OLLAMA_ORIGINS' $extOrigin
   Say-Ok $(if ($originChanged) { '크롬 확장 접속을 허용했어요.' } else { '크롬 확장 접속이 이미 허용되어 있어요.' })
   # 긴 자막 조각을 한 번에 읽도록 대화 길이를 넉넉히 둔다

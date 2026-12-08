@@ -750,7 +750,9 @@
     if (state.transcript?.length) return Promise.resolve(state.transcript);
     if (transcriptJob) return transcriptJob;
     const vid = state.videoId;
-    transcriptJob = getTranscript(vid)
+    const cacheKey = 'tr:summ:' + vid;
+    transcriptJob = chrome.storage.local.get(cacheKey)
+      .then((data) => data[cacheKey]?.length ? data[cacheKey] : getTranscript(vid))
       .then((tr) => {
         if (vid !== state.videoId) return [];
         if (!tr.length) throw new Error('EMPTY_CAPTIONS');
@@ -790,9 +792,11 @@
     state.tx = false;
     chrome.storage.local.get(['settings', key]).then((got) => {
       if (vid !== state.videoId) return;
+      const priorLang = state.txLang;
       state.txLang = got.settings?.lang || 'ko';
       const saved = got[key];
-      if (saved?.blocks?.length && saved.lang === state.txLang) { state.tx = saved; if (state.tab === 'script') render(); }
+      if (saved?.blocks?.length && saved.lang === state.txLang) state.tx = saved;
+      if (state.tab === 'script' && (state.tx || priorLang !== state.txLang)) render();
     }, () => {});
   }
 
@@ -942,25 +946,22 @@
       timeline: ['타임라인', () => (r.timeline || []).map((x) => `[${TS.fmt(x.t)}] ${x.title}${x.summary ? ` — ${x.summary}` : ''}`).join('\n')],
       script: ['스크립트', () => scriptBlocks().map((b) => `[${TS.fmt(b.start)}] ${b.text}`).join('\n')],
     };
-    // 복사·내려받기 공통: 열린 탭의 글. 스크립트는 아직 안 불러왔으면 먼저 불러온다
-    const tabText = async () => {
-      const vid = state.videoId;
-      if (state.tab === 'script' && !state.transcript?.length) {
-        try { await ensureTranscript(); } catch (err) { toast(friendly(err)); return null; }
-        if (vid !== state.videoId) return null;
-      }
+    // 스크립트 탭이 내용을 읽은 후 버튼을 활성화한다.
+    const tabText = () => {
       const text = COPY[state.tab][1]();
       if (!text) toast('내용이 없어요');
       return text || null;
     };
     const copyBtn = iconBtn('copy', '복사', async () => {
       const name = COPY[state.tab][0];
-      const text = await tabText();
-      if (text) navigator.clipboard.writeText(text).then(() => toast(`${eulReul(name)} 복사했어요`), () => toast('복사하지 못했어요'));
+      const text = tabText();
+      if (!text) return;
+      try { await navigator.clipboard.writeText(text); toast(`${eulReul(name)} 복사했어요`); }
+      catch { toast('클립보드에 쓰지 못했어요. 브라우저 권한을 확인해 주세요.'); }
     });
-    const downloadBtn = iconBtn('download', '내려받기', async () => {
+    const downloadBtn = iconBtn('download', '내려받기', () => {
       const name = COPY[state.tab][0];
-      const text = await tabText();
+      const text = tabText();
       if (!text) return;
       const file = `${(state.rec?.title || state.videoId).replace(/[\\/:*?"<>|]/g, '_')}_${name}.txt`;
       const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })), download: file });
@@ -986,6 +987,7 @@
       downloadBtn.title = dlLabel;
       downloadBtn.setAttribute('aria-label', dlLabel);
       const next = views[id](r);
+      copyBtn.disabled = downloadBtn.disabled = id === 'script' && !scriptBlocks().length;
       if (!reduceMotion) next.classList.add('enter');
       view.replaceWith(next);
       view = next;

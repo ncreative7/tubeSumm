@@ -316,11 +316,11 @@ function renderDetail() {
   let saving = Promise.resolve();
   const commit = () => {
     const value = field.value.trim();
-    if (value === row.note) return saving;
     saving = saving.then(async () => {
+      if (value === row.note) { saveStatus.textContent = '저장된 메모예요.'; return; }
       try {
-        row.note = value;
         await chrome.storage.local.set({ ['note:' + key]: value });
+        row.note = value;
         if (field.value.trim() === value) drafts.delete(key);
         await refresh(false);
         saveStatus.classList.remove('dirty');

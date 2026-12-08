@@ -10,6 +10,9 @@ Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 
 $manifest = Get-Content (Join-Path $src 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 $version = $manifest.version
+foreach ($notice in 'LICENSE', 'PRIVACY.md', 'THIRD_PARTY_NOTICES.md') {
+  Copy-Item -LiteralPath (Join-Path $root $notice) -Destination (Join-Path $src $notice) -Force
+}
 
 # 1) 가리키는 파일 검사
 $need = @($manifest.background.service_worker, $manifest.action.default_popup, $manifest.options_page)
@@ -52,6 +55,8 @@ foreach ($z in $share, $store) {
   $a.Dispose()
 }
 "검사한 참조 파일: $(($need | Sort-Object -Unique).Count)개, 빠진 파일 없음"
+
+& (Join-Path $PSScriptRoot 'build-windows.ps1') | Out-Null
 
 # 3) 옛 버전 배포 파일 정리 (최신 버전 두 개만 남긴다)
 Get-ChildItem $dist -Filter *.zip | Where-Object { $_.Name -notlike "tubeSumm-$version.zip" -and $_.Name -notlike "tubeSumm-$version-webstore.zip" } | Remove-Item -Force

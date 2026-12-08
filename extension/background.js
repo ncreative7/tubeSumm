@@ -74,6 +74,7 @@ async function thinkingOff(cfg, base) {
 }
 
 async function callLLM(cfg, system, user, { maxTokens = 4096, json = false, onText, noThink = false } = {}) {
+  TS.checkKeyTransport(cfg);
   const base = (cfg.baseUrl || '').replace(/\/+$/, '');
   const ctrl = new AbortController();
   // 그래픽카드 없이 CPU로 도는 로컬 AI는 느릴 수 있어 10분까지 기다린다
@@ -201,6 +202,7 @@ async function askJSON(cfg, system, user, onPreview, extra = {}) {
 
 // 서버에 모델 목록을 물어 설정값이 없으면 자동으로 맞춘다 (서버가 모델 1개만 제공하면 그걸 쓴다)
 async function resolveModel(cfg) {
+  TS.checkKeyTransport(cfg);
   if (cfg.provider === 'anthropic') return cfg.model;
   try {
     const res = await fetch((cfg.baseUrl || '').replace(/\/+$/, '') + '/models', {
@@ -603,7 +605,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.type === 'checkUpdate') return { ok: true, info: await checkUpdateQuietly(true, false) };
     if (msg.type === 'applyUpdate') {
       await chrome.storage.local.remove('upd:error');
-      const info = await checkUpdateQuietly(false, true);
+      const info = await checkUpdateQuietly(msg.force === true, true);
       const { 'upd:error': error } = await chrome.storage.local.get('upd:error');
       return error ? { ok: false, error } : { ok: true, info };
     }
@@ -625,6 +627,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     }
     if (msg.type === 'models') {
       const cfg = { ...(await getSettings()), ...(msg.settings || {}) };
+      TS.checkKeyTransport(cfg);
       const base = (cfg.baseUrl || (cfg.provider === 'anthropic' ? 'https://api.anthropic.com' : '')).replace(/\/+$/, '');
       const url = cfg.provider === 'anthropic' ? base.replace(/\/v1$/, '') + '/v1/models' : base + '/models';
       const headers = cfg.provider === 'anthropic'
@@ -687,8 +690,9 @@ async function reloadUpdatedExtension() {
 // apply=false 는 새 버전이 있는지만 확인하고, apply=true 는 있으면 설치까지 한다. 겹쳐 부르면 앞 작업이 끝난 뒤 이어서 한다
 function checkUpdateQuietly(force, apply = true) {
   const run = (updateCheck || Promise.resolve()).catch(() => {}).then(() => checkExtensionUpdate(force, apply));
-  updateCheck = run.finally(() => { if (updateCheck === tail) updateCheck = undefined; });
-  const tail = updateCheck;
+  updateCheck = run;
+  const clear = () => { if (updateCheck === run) updateCheck = undefined; };
+  run.then(clear, clear);
   return run;
 }
 
@@ -713,6 +717,23 @@ async function getPublishedVersion() {
 async function checkExtensionUpdate(force, apply = true) {
   if (pendingUpdateReload) return;
   if ((await chrome.management.getSelf()).installType !== 'development') return;
+  if (TS.windowsUpdates()) {
+    try {
+      const result = await chrome.runtime.sendNativeMessage('org.tubesumm.updater', { action: 'update' });
+      if (!result?.ok) throw new Error(result?.error || 'Windows 업데이트 프로그램이 응답하지 않았어요.');
+      const info = { version: result.version, at: Date.now() };
+      await chrome.storage.local.set({ 'upd:last': info });
+      await chrome.storage.local.remove('upd:error');
+      if (TS.cmpVersion(info.version, chrome.runtime.getManifest().version) > 0) {
+        pendingUpdateReload = true;
+        await reloadUpdatedExtension();
+      }
+      return info;
+    } catch (e) {
+      await chrome.storage.local.set({ 'upd:error': String(e.message || e) });
+      throw e;
+    }
+  }
   let { 'upd:last': info } = await chrome.storage.local.get('upd:last');
   if (force || !info || Date.now() - info.at > 11 * 3600 * 1000) {
     info = { at: Date.now(), version: await getPublishedVersion() };
@@ -725,7 +746,11 @@ async function checkExtensionUpdate(force, apply = true) {
   }
   if (!apply) return info;
   const { h, state } = await TSFolder.perm('ext', false);
-  if (state === 'granted') {
+  if (state !== 'granted') {
+    await chrome.storage.local.set({ 'upd:error': state === 'none'
+      ? '자동 업데이트를 시작하려면 [업데이트 폴더 연결]에서 설치 폴더를 선택해 주세요.'
+      : '설치 폴더 쓰기 권한을 다시 허용해 주세요.' });
+  } else {
     try {
       await applyExtensionUpdate(h, current, info.version);
       await chrome.storage.local.remove('upd:error');
@@ -821,7 +846,7 @@ async function ensureUpdateAlarm() {
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'tubesumm-update') checkUpdateQuietly(true).catch(() => {}); });
 function startUpdateChecks() {
   ensureUpdateAlarm().catch(() => {});
-  checkUpdateQuietly(false).catch(() => {});
+  checkUpdateQuietly(true).catch(() => {});
 }
 chrome.runtime.onInstalled.addListener(startUpdateChecks);
 chrome.runtime.onStartup.addListener(startUpdateChecks);
@@ -835,14 +860,21 @@ let folderTimer = 0;
 async function flushFolder() {
   const batch = folderDirty;
   folderDirty = new Map();
+  const pending = { 'folder:pending': true };
+  for (const [key, value] of batch) {
+    if (value === undefined) pending['folder:deleted:' + key] = true;
+  }
   try {
     const { h, state } = await TSFolder.perm('data', false);
     if (!h) return;
-    if (state !== 'granted') { await chrome.storage.local.set({ 'folder:pending': true }); return; } // 설정 화면을 열면 다시 허용하도록 안내한다
+    if (state !== 'granted') {
+      await chrome.storage.local.set(pending);
+      return;
+    } // 설정 화면을 열면 다시 허용하도록 안내한다
     await TSFolder.saveMap(h, batch);
     await chrome.storage.local.remove(['folder:err']);
   } catch (e) {
-    await chrome.storage.local.set({ 'folder:err': String(e && e.message || e).slice(0, 200) });
+    await chrome.storage.local.set({ ...pending, 'folder:err': String(e && e.message || e).slice(0, 200) });
   }
 }
 chrome.storage.onChanged.addListener((changes, area) => {

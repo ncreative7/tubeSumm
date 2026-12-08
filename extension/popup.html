@@ -29,6 +29,7 @@
   .upd .btn { height: 30px; font-size: 12px; flex: none; }
   footer { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 12px; border-top: 1px solid var(--line); }
   footer .btn { height: 36px; font-size: 13px; }
+  #actionState { margin: 8px 12px; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -39,6 +40,7 @@
 </header>
 <div id="upd" class="upd" hidden role="status"><span id="updText"></span><button id="updGo" class="btn primary" type="button">업데이트 설정</button></div>
 <main id="list" aria-label="저장한 요약"></main>
+<p id="actionState" role="status" hidden></p>
 <footer aria-label="전체 기록 내보내기">
   <button id="expMd" class="btn">전체 내보내기 (.md)</button>
   <button id="expJson" class="btn">전체 백업 (.json)</button>

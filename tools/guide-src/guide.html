@@ -40,8 +40,13 @@ table{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}td,th{bo
 .pb{break-before:page}
 ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
 </style></head><body>
-<header><img src="icon128.png"><div><h1>tubeSumm 설치 방법</h1><p>화면을 따라 눌러 보세요. 빨간 테두리가 눌러야 할 곳이에요. (버전 1.0.3)</p></div></header>
-<div class="note"><b>준비물</b> — 크롬(Chrome) 또는 엣지(Edge)와 받은 설치 파일 <code>tubeSumm-….zip</code> 하나면 돼요. 가입하거나 프로그램을 깔 필요는 없어요. 처음 한 번만 하면 약 2분 걸려요.</div>
+<section style="break-after:page"><header><img src="icon128.png"><div><h1>Windows 설치판</h1><p>크롬 · 엣지</p></div></header>
+<h2>처음 한 번 설치</h2><p>tubeSumm Windows 설치 파일(.exe)을 실행하고 설치를 선택하세요. 주소창에 <code>chrome://extensions</code> 또는 <code>edge://extensions</code>를 입력하세요. 개발자 모드를 켜고 <b>압축해제된 확장 프로그램 로드</b>를 클릭하세요. 아래 폴더를 선택하면 됩니다.</p>
+<p><code>%LOCALAPPDATA%\tubeSumm\Windows\extension</code></p>
+<h2>자동 업데이트</h2><p>이후에는 설치 폴더를 승인할 필요가 없습니다. 브라우저를 켤 때와 12시간마다 새 버전을 확인합니다. 지금 확인하려면 설정의 <b>정보와 데이터 → 업데이트 확인</b>을 누르세요.</p>
+<p>이어지는 ZIP 설치 및 업데이트 폴더 연결 설명은 ZIP으로 직접 설치하는 경우에 사용하세요.</p></section>
+<header><img src="icon128.png"><div><h1>tubeSumm 설치 방법</h1><p>화면을 따라 눌러 보세요. 빨간 테두리가 눌러야 할 곳이에요. (버전 1.0.4)</p></div></header>
+<div class="note"><b>준비물</b> — 크롬(Chrome) 또는 엣지(Edge)와 받은 설치 파일 <code>tubeSumm-….zip</code> 하나면 돼요. 확장 설치는 약 2분이며, 로컬 AI를 선택하면 프로그램과 모델을 별도로 받아요. <a href="https://github.com/ncreative7/tubeSumm/releases/latest">공식 설치 파일</a></div>
 
 <h2><i>1</i>설치 파일 받기</h2>
 <div class="step"><div class="n">1</div><div><h3>설정 화면 「정보와 데이터」에서 「설치 파일 받기」를 눌러요</h3><p>이미 설치 파일(zip)을 받았다면 2번부터 하세요.</p>
@@ -62,7 +67,7 @@ ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
 <div style="padding:3px 6px"><span class="fold"></span>내 문서</div><div class="on-f" style="padding:4px 6px;border:2px solid #e5252a;border-radius:8px;background:#fde8e8"><span class="fold"></span>tubeSumm <span style="color:#e5252a;font-size:11px;font-weight:700">← manifest.json 이 들어 있는 폴더</span></div><div style="padding:3px 6px"><span class="fold"></span>다른 폴더</div>
 <div style="text-align:right;margin-top:8px"><span class="btn k red">폴더 선택</span> <span class="btn">취소</span></div></div><div class="cap">예시 그림이에요. 실제 창은 윈도우가 띄워 줘요.</div></div></div>
 <div class="step"><div class="n">7</div><div><h3>목록에 tubeSumm이 나타나면 설치 끝이에요</h3><p>스위치가 켜져 있으면 쓸 수 있어요. 브라우저 오른쪽 위 퍼즐 아이콘에서 tubeSumm을 핀으로 고정해 두면 기록을 바로 열 수 있어요. 처음 설치하면 설정 화면이 저절로 열려요.</p>
-<div class="fig"><b>tubeSumm</b> &nbsp;1.0.3 &nbsp;<span style="color:#666;font-size:11px">유튜브 영상의 핵심 요약·타임라인·스크립트를 만들고 메모와 함께 저장합니다.</span><br><span class="pill">세부정보</span><span class="pill">삭제</span> &nbsp;<span class="tog red"></span></div></div></div>
+<div class="fig"><b>tubeSumm</b> &nbsp;1.0.4 &nbsp;<span style="color:#666;font-size:11px">유튜브 영상의 핵심 요약·타임라인·스크립트를 만들고 메모와 함께 저장합니다.</span><br><span class="pill">세부정보</span><span class="pill">삭제</span> &nbsp;<span class="tog red"></span></div></div></div>
 
 <h2 class="pb"><i>3</i>처음 설정 — 요약할 AI 고르기</h2>
 <p>설정 화면의 <b>요약할 AI</b>에서 하나를 고르고 <b>저장</b>을 눌러야 적용돼요. 저장하기 전에 유튜브에서 요약하면 「요약할 AI를 아직 정하지 않았어요」 안내가 나와요.</p>
@@ -90,12 +95,12 @@ ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
 <div class="step"><div class="n">4</div><div><h3>요약한 영상은 설정 화면의 「요약한 영상」에서 모아 봐요</h3><p>목록·검색·정렬, 복사·내려받기, 삭제를 할 수 있어요. 기록은 이 PC의 브라우저 안에만 저장돼요.</p></div></div>
 <div class="step"><div class="n">5</div><div><h3>화면 색은 설정 → 정보와 데이터 → 테마 설정</h3><p>자동 · PC 설정 · 밝게 · 어둡게 중에서 고르면 바로 적용돼요.</p></div></div>
 
-<div class="step"><div class="n">6</div><div><h3>설정 → 정보와 데이터 → 「저장 폴더」에서 폴더를 정해 두세요</h3><p>요약한 영상·메모·설정(요약할 AI, API 키 포함)이 그 폴더에 파일로도 저장돼요. 요약할 때마다 자동으로 따라 저장돼요. 확장을 지웠다 다시 설치해도 <b>같은 폴더를 다시 고르면 모두 되돌릴 수 있어요.</b> API 키가 글자 그대로 들어가니 남이 보는 폴더는 피하세요.</p>
+<div class="step"><div class="n">6</div><div><h3>설정 → 정보와 데이터 → 「저장 폴더」에서 폴더를 정해 두세요</h3><p>요약·메모·자막·번역과 AI 설정을 백업해요. 새 PC에서 같은 폴더를 연결하고 누락된 항목을 불러오세요. API 키는 다시 입력해요. 구버전 백업에는 키가 포함될 수 있어요.</p>
 <div class="fig"><div class="ui"><h4>저장 폴더</h4><p><b>저장 폴더: tubeSumm기록</b><br>요약할 때마다 이 폴더에 자동으로 저장돼요.</p><div class="acts"><span class="btn k red">폴더 고르기</span><span class="btn">지금 저장</span><span class="btn">폴더에서 불러오기</span></div></div></div><div class="cap">크롬을 다시 켠 뒤 「폴더 다시 허용」이 보이면 한 번 눌러 주세요.</div></div></div>
 
 <h2><i>6</i>새 버전으로 바꾸기</h2>
 <div class="step"><div class="n">1</div><div><h3>「업데이트 확인」을 눌러요</h3><p><b>설정 → 정보와 데이터 → 버전 → 업데이트 확인</b>을 누르면 새 버전이 있는지 확인해요. 새 버전이 있으면 「최신버전이 있습니다. 업데이트 할까요?」 창이 떠요.</p>
-<div class="fig"><div class="ui"><h4>버전</h4><p><b>tubeSumm 1.0.3</b><br>새 버전 1.0.4가 있어요.</p><div class="acts"><span class="btn k red">업데이트 확인</span><span class="btn">업데이트 폴더 연결</span></div></div></div><div class="cap">숫자는 예시예요. 새 버전이 없으면 「최신 버전이에요」라고 나와요.</div></div></div>
+<div class="fig"><div class="ui"><h4>버전</h4><p><b>tubeSumm 1.0.4</b><br>새 버전 1.0.5가 있어요.</p><div class="acts"><span class="btn k red">업데이트 확인</span><span class="btn">업데이트 폴더 연결</span></div></div></div><div class="cap">숫자는 예시예요. 새 버전이 없으면 「최신 버전이에요」라고 나와요.</div></div></div>
 <div class="step"><div class="n">2</div><div><h3>「확인」을 누르면 바로 업데이트돼요</h3><p>새 파일을 받아 바꾸고 tubeSumm을 알아서 다시 불러와요. <b>처음 한 번만</b> tubeSumm이 들어 있는 설치 폴더(<code>manifest.json</code>이 있는 폴더)를 고르라고 물어요. 브라우저가 묻는 경우 계속 허용을 선택해요. 「취소」를 누르면 아무것도 바뀌지 않아요. 요약한 영상과 설정은 그대로 남아요.</p></div></div>
 <div class="step"><div class="n">3</div><div><h3>미리 폴더를 연결해 두면 알아서 설치돼요 (선택)</h3><p>처음 설정 화면이나 이 화면의 <b>업데이트 폴더 연결</b>로 설치 폴더를 미리 알려 두면, 브라우저를 켤 때와 12시간마다 확인해서 새 버전을 자동으로 설치해요. 진행 중인 요약이나 번역은 끝난 뒤에 다시 불러와요. 빨간 N이 계속 보이거나 <b>폴더 다시 허용</b>이 보이면 눌러서 폴더 쓰기를 허용해요.</p></div></div>
 
@@ -109,5 +114,5 @@ ul{margin:4px 0 4px 18px;padding:0}li{margin:2px 0}
 <tr><td>연결 테스트가 실패해요</td><td>서버 주소(끝이 <code>/v1</code>)나 API 키를 다시 확인해요. 회사 망 안에서만 되는 서버일 수 있어요.</td></tr>
 <tr><td>폴더를 지우거나 확장을 다시 설치했더니 기록이 없어요</td><td>압축 푼 폴더를 다시 풀어 5~6번으로 설치한 뒤, 설정 → 정보와 데이터 → 저장 폴더에서 <b>예전에 정한 폴더를 다시 골라</b> 「불러오기」를 눌러요. 저장 폴더를 정해 두지 않았다면 되돌릴 수 없어요.</td></tr>
 <tr><td>「폴더 다시 허용」이 보여요</td><td>크롬을 다시 켜면 폴더 쓰기 허용이 풀려요. 그 버튼을 눌러 허용하면 밀린 기록이 바로 저장돼요.</td></tr></table>
-<p class="cap" style="margin-top:10px">개인정보: 「요약하기」를 누른 영상의 자막만 고른 AI로 전송돼요. 개발자 서버로 보내는 정보는 없어요.</p>
+<p class="cap" style="margin-top:10px">개인정보: 요약·번역 자료는 선택한 AI로 전송돼요. 이미지와 업데이트 확인에는 YouTube와 GitHub에 접속해요.</p>
 </body></html>

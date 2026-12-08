@@ -262,8 +262,8 @@
           <div id="installGuide" hidden>
             <h2 style="margin-top:16px">로컬 AI 설치하기 <span class="hint">(처음 한 번, 10~30분)</span></h2>
             <ol class="guide">
-              <li><b>설치 파일 폴더 열기</b>를 누르면 크롬 확장 화면이 열려요. tubeSumm의 <b>로드 위치</b> 옆 폴더 경로를 누르면 확장 폴더가 열려요.</li>
-              <li>그 안의 <code>setup</code> 폴더에서 <code>install-local-ai.cmd</code>를 더블클릭해요. 보안 경고가 뜨면 <b>실행</b>(또는 <b>추가 정보 → 실행</b>)을 눌러요.</li>
+              <li id="localSource"><b>설치 파일 폴더 열기</b>를 누르면 크롬 확장 화면이 열려요. tubeSumm의 <b>로드 위치</b> 옆 폴더 경로를 누르면 확장 폴더가 열려요.</li>
+              <li id="localRun">그 안의 <code>setup</code> 폴더에서 <code>install-local-ai.cmd</code>를 더블클릭해요. 보안 경고가 뜨면 <b>실행</b>(또는 <b>추가 정보 → 실행</b>)을 눌러요.</li>
               <li>설치 창이 로컬 AI 프로그램(약 1.7GB)과 요약 모델(2.7~6.6GB)을 받아 설치하고, 실제 요약까지 시험해요. 관리자 권한은 필요 없어요.</li>
               <li>설치 창에 "완료"가 뜨면 이 화면이 <b>저절로 알아채요</b>. 모델을 고르고 아래 <b>저장</b>을 눌러요.</li>
             </ol>
@@ -369,7 +369,7 @@
         <div class="group">
           <h2>저장 폴더</h2>
           <div class="item">
-            <div class="text"><b id="folderName">폴더를 정하지 않았어요</b><small>요약 기록·메모와 설정(요약할 AI 선택, API 키 포함)을 이 폴더에 파일로도 저장해요.<br>확장을 지우고 다시 설치해도 같은 폴더를 다시 고르면 되돌릴 수 있어요.<br>API 키가 글자 그대로 들어가니 다른 사람이 보는 폴더는 피하세요.</small></div>
+            <div class="text"><b id="folderName">폴더를 정하지 않았어요</b><small>요약 기록·메모와 설정(요약할 AI 선택, 키 제외)을 이 폴더에 파일로도 저장해요.<br>확장을 지우고 다시 설치해도 같은 폴더를 다시 고르면 되돌릴 수 있어요.<br>새 PC에서는 클라우드 API 키를 다시 입력해 주세요. 예전 버전의 백업에는 키가 포함될 수 있어요.</small></div>
             <div class="ctrl stack"><button type="button" class="btn main small" id="folderPick">폴더 고르기</button><button type="button" class="btn small" id="folderSave" hidden>지금 저장</button><button type="button" class="btn small" id="folderLoad" hidden>폴더에서 불러오기</button></div>
           </div>
           <p class="hint" id="folderState" role="status"></p>
@@ -404,7 +404,7 @@
           <h2>알림</h2>
           <div class="item col">
             <ol class="notes">
-              <li><b>개인정보</b>"요약하기"를 누르면 그 영상의 자막이 [요약할 AI]에서 고른 곳으로 전송돼요. 로컬 AI를 고르면 이 PC 밖으로 나가지 않아요. API 키는 이 PC의 크롬에만 저장되며 암호화되지 않아요. 공용 PC에서는 클라우드 키를 입력하지 마세요. 개발자 서버로 보내는 정보는 없고, 사용 기록을 수집하지 않아요. 업데이트 확인을 누르면 GitHub에서 새 버전 정보를 읽어요.</li>
+              <li><b>개인정보</b>"요약하기"를 누르면 그 영상의 자막이 [요약할 AI]에서 고른 곳으로 전송돼요. 로컬 AI를 고르면 이 PC 밖으로 나가지 않아요. API 키는 이 PC의 크롬에만 저장되며 암호화되지 않아요. 공용 PC에서는 클라우드 키를 입력하지 마세요. 개발자 서버로 보내는 정보는 없고, 사용 기록을 수집하지 않아요. 브라우저 시작과 주기적인 업데이트 확인 때 GitHub에 접속해요. 목록의 영상 대표 이미지는 YouTube에서 받아요. 저장 폴더를 선택하면 키를 제외한 설정과 기록이 그 폴더에도 남아요.</li>
               <li><b>제휴·라이선스</b>tubeSumm은 비영리 개인 프로젝트이며 YouTube·Google·OpenAI·Anthropic·Ollama와 제휴나 보증 관계가 없어요. YouTube는 Google LLC의 상표예요. 클라우드 AI와 로컬 모델(Qwen 등)에는 각 제공자의 이용 약관·라이선스가 적용돼요. 글꼴(Pretendard)의 라이선스는 확장 폴더 안에 함께 들어 있어요.</li>
             </ol>
           </div>
