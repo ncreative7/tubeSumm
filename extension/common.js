@@ -18,9 +18,8 @@ globalThis.TS = {
     { id: 'qwen3.5:9b', label: '고품질', size: '약 6.6GB', fit: '그래픽카드 메모리 8GB 이상 PC' },
   ],
 
-  // 새 버전 안내: 공개 저장소(GitHub)의 version.json 을 읽는다. 모양: {"version":"1.0.1","zip":"…zip 주소","page":"…릴리스 주소","notes":"바뀐 점"}
-  updateInfoUrl: 'https://raw.githubusercontent.com/ncreative7/tubeSumm/main/version.json',
-  updateRepoPrefix: 'https://github.com/ncreative7/tubeSumm/',
+  updateFiles: 'https://raw.githubusercontent.com/ncreative7/tubeSumm/',
+  updateReleaseUrl: 'https://api.github.com/repos/ncreative7/tubeSumm/releases/latest',
   // 두 버전 비교 (1.10.0 > 1.9.0). a 가 더 새로우면 1, 같으면 0, 더 낮으면 -1, 읽을 수 없으면 null
   cmpVersion(a, b) {
     const parse = (v) => (/^\d+(\.\d+){0,3}$/.test(String(v).trim()) ? String(v).trim().split('.').map(Number) : null);

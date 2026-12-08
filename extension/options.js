@@ -134,7 +134,8 @@ function updateDirty() {
 
 for (const k of FIELDS) $(k).addEventListener('input', () => { $('status').className = ''; updateDirty(); });
 for (const k of FIELDS) $(k).addEventListener('change', updateDirty);
-window.addEventListener('beforeunload', (e) => { if (isDirty()) e.preventDefault(); });
+// 직접 만진 적이 없는 화면은 크롬이 확인창을 막고 오류로 기록하므로, 만진 뒤에만 묻는다
+window.addEventListener('beforeunload', (e) => { if (isDirty() && navigator.userActivation?.hasBeenActive) e.preventDefault(); });
 
 function fill(preset) {
   Object.entries(preset).forEach(([k, val]) => { $(k).value = val; });
@@ -523,118 +524,144 @@ async function loadStats() {
 $('ver').textContent = $('ver2').textContent = chrome.runtime.getManifest().version;
 
 /* ---------- 업데이트 확인 ---------- */
-// 공개 저장소의 version.json 을 읽어 지금 버전과 비교한다. 직접 누르거나, 읽기 권한을 이미 허용했다면 하루 한 번 조용히 확인한다
-const UPDATE_ORIGIN = new URL(TS.updateInfoUrl).origin + '/*';
+/* ---------- 자동 업데이트 ---------- */
 
-let lastInfo = null; // 가장 최근에 읽은 새 버전 정보
+let unpacked = false;
 
-// 새 버전 파일을 확장 폴더에 직접 덮어쓰고 다시 불러온다.
-// 확장 폴더를 처음 한 번 고르게 하고(askPick), 이미 허용돼 있으면 묻지 않는다
-async function applyUpdate(askPick) {
-  const say2 = (t, cls) => { const el = $('updState'); el.className = 'hint' + (cls ? ' ' + cls : ''); el.textContent = t; };
-  const info = lastInfo;
-  if (!info) return;
-  const now = chrome.runtime.getManifest();
-  const btn = $('updApply');
-  try {
-    // 1) 확장 폴더 (사용자가 누른 직후에만 허용창·폴더 선택창을 띄울 수 있다)
-    let { h, state } = await TSFolder.perm('ext', askPick);
-    if (!h || state !== 'granted') {
-      if (!askPick) return;
-      h = await showDirectoryPicker({ id: 'tubesumm-ext', mode: 'readwrite' });
-      try {
-        const m = JSON.parse(await (await (await h.getFileHandle('manifest.json')).getFile()).text());
-        if (m.name !== now.name) throw 0;
-      } catch { throw new Error('tubeSumm 폴더가 아니에요. manifest.json 파일이 들어 있는 폴더를 골라 주세요.'); }
-      await TSFolder.setHandle('ext', h);
-    }
-    btn.disabled = true;
-    // 2) 새 파일을 모두 받아 둔다 (하나라도 실패하면 아무것도 바꾸지 않는다)
-    const tag = 'v' + info.version;
-    const base = `https://raw.githubusercontent.com/ncreative7/tubeSumm/${tag}/extension/`;
-    say2('새 파일을 받는 중…', '');
-    const list = await (await fetch(base + 'filelist.json', { cache: 'no-store', signal: AbortSignal.timeout(15000) })).json();
-    if (!Array.isArray(list) || !list.includes('manifest.json') || list.some((p) => typeof p !== 'string' || !/^[\w\-./ ]+$/.test(p) || p.startsWith('/') || p.split('/').includes('..'))) throw new Error('새 버전의 파일 목록이 올바르지 않아요.');
-    const files = [];
-    for (const p of list) {
-      const res = await fetch(base + p.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store', signal: AbortSignal.timeout(60000) });
-      if (!res.ok) throw new Error(`${p} 을 받지 못했어요 (${res.status}).`);
-      files.push({ p, data: await res.arrayBuffer() });
-    }
-    const nm = JSON.parse(new TextDecoder().decode(files.find((f) => f.p === 'manifest.json').data));
-    if (nm.version !== info.version || nm.name !== now.name) throw new Error('받은 파일의 버전이 맞지 않아요.');
-    // 3) 기록을 한 번 더 저장 폴더에 남기고, 새 파일로 바꾼다 (manifest.json 은 마지막)
-    try { const d = await TSFolder.perm('data', false); if (d.h && d.state === 'granted') await TSFolder.saveAll(d.h); } catch { /* 저장 폴더가 없어도 진행 */ }
-    say2(`파일을 바꾸는 중… (${files.length}개)`, '');
-    files.sort((a, b) => (a.p === 'manifest.json') - (b.p === 'manifest.json'));
-    for (const f of files) {
-      const parts = f.p.split('/');
-      let dir = h;
-      for (const d of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(d, { create: true });
-      const w = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
-      await w.write(f.data);
-      await w.close();
-    }
-    say2(`${info.version} 으로 업데이트했어요. 잠시 뒤 다시 불러와요.`, 'ok');
-    setTimeout(() => chrome.runtime.reload(), 1200);
-  } catch (e) {
-    if (e && e.name === 'AbortError') say2('폴더 선택을 취소했어요.', '');
-    else say2('업데이트하지 못했어요: ' + (e && e.message || e), 'bad');
-    btn.disabled = false;
-  }
-}
-$('updApply').addEventListener('click', () => applyUpdate(true));
-
-function showUpdateResult(info, now) {
-  const get = $('updGet');
-  // 받기 주소는 우리 저장소 것만 연다 (version.json 이 바뀌어도 엉뚱한 곳으로 보내지 않는다)
-  const safe = (u) => typeof u === 'string' && u.startsWith(TS.updateRepoPrefix) ? u : '';
-  const link = safe(info.zip) || safe(info.page);
-  if (TS.cmpVersion(info.version, now) > 0) {
-    $('updText').textContent = `새 버전 ${info.version}이 있어요. 지금은 ${now}이에요.${info.notes ? ' — ' + String(info.notes).slice(0, 120) : ''}`;
-    get.hidden = !link;
-    if (link) get.href = link;
-    lastInfo = info;
-    $('updApply').hidden = false;
-    $('updHelp').hidden = false;
-    $('navUpd').hidden = false;
-  } else {
-    $('updApply').hidden = true;
-    $('updText').textContent = `최신 버전이에요. (${now}) · ${new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} 확인`;
-    get.hidden = true;
-    $('updHelp').hidden = true;
-    $('navUpd').hidden = true;
+async function refreshUpdateStatus() {
+  if (!unpacked) return;
+  const { 'upd:last': info, 'upd:error': error } = await chrome.storage.local.get(['upd:last', 'upd:error']);
+  const { state } = await TSFolder.perm('ext', false);
+  const newer = info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) > 0;
+  $('navUpd').hidden = !newer;
+  $('updApply').textContent = state === 'prompt' ? '폴더 다시 허용' : '업데이트 폴더 연결';
+  $('updHelp').textContent = state === 'granted'
+    ? '브라우저를 켤 때와 12시간마다 새 버전을 확인하고 자동으로 설치해요. 지금 보려면 [업데이트 확인]을 눌러요.'
+    : '[업데이트 확인]을 눌러 새 버전이 있으면 설치할 수 있어요. 처음 한 번은 설치할 때 압축을 푼 폴더(manifest.json이 있는 폴더)를 골라야 해요. 미리 [업데이트 폴더 연결]을 해 두면 새 버전이 나올 때 알아서 설치해요.';
+  $('updText').textContent = newer ? '새 버전 ' + info.version + '이 있어요.' : info ? '최신 버전이에요.' : '새 버전이 나왔는지 확인할 수 있어요.';
+  // 진행·완료 안내는 그대로 두고, 오류만 보여 주거나 지난 오류를 지운다
+  if (error) {
+    $('updState').className = 'hint bad';
+    $('updState').textContent = '업데이트하지 못했어요. ' + error;
+  } else if ($('updState').classList.contains('bad')) {
+    $('updState').className = 'hint';
+    $('updState').textContent = '';
   }
 }
 
-async function checkUpdate(manual) {
-  const now = chrome.runtime.getManifest().version;
+// 설치 폴더를 연결한다. 이미 허용돼 있으면 그대로 쓰고, 아니면 허용창이나 폴더 선택창을 띄운다 (버튼을 누른 직후에만 가능)
+async function connectExtFolder() {
+  const permission = await TSFolder.perm('ext', false);
+  let h = permission.state === 'prompt' ? (await TSFolder.perm('ext', true)).h : permission.h;
+  if (!h || await h.queryPermission({ mode: 'readwrite' }) !== 'granted') {
+    h = await showDirectoryPicker({ id: 'tubesumm-ext', mode: 'readwrite' });
+  }
+  const current = chrome.runtime.getManifest();
+  let selected;
+  try { selected = JSON.parse(await (await (await h.getFileHandle('manifest.json')).getFile()).text()); }
+  catch { /* 폴더에 매니페스트 파일이 없는 경우 */ }
+  if (selected?.name !== current.name || selected?.version !== current.version) throw new Error('현재 설치한 tubeSumm 폴더를 골라 주세요.');
+  await TSFolder.setHandle('ext', h);
+}
+
+// 새 버전을 받아 설치한다 (설치가 끝나면 확장이 스스로 다시 불러온다)
+async function startUpdate() {
+  $('updState').className = 'hint';
+  $('updState').textContent = '업데이트하는 중이에요. 잠시만 기다려 주세요…';
   try {
-    if (!(await chrome.permissions.contains({ origins: [UPDATE_ORIGIN] }))) {
-      if (!manual) return;
-      if (!(await chrome.permissions.request({ origins: [UPDATE_ORIGIN] }))) throw new Error('새 버전 정보를 읽을 권한을 허용해야 확인할 수 있어요.');
-    }
-    if (manual) { $('updCheck').disabled = true; $('updGet').hidden = true; $('updHelp').hidden = true; $('updText').textContent = '확인하는 중…'; }
-    const res = await fetch(TS.updateInfoUrl, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-    if (res.status === 404) throw new Error('아직 공개된 버전 정보가 없어요.');
-    if (!res.ok) throw new Error(`버전 정보를 읽지 못했어요 (${res.status}).`);
-    const info = await res.json();
-    if (TS.cmpVersion(info?.version, now) === null) throw new Error('버전 정보의 모양이 올바르지 않아요.');
-    const safeLink = (u) => (typeof u === 'string' && u.startsWith(TS.updateRepoPrefix) ? u : '');
-    await chrome.storage.local.set({ 'upd:last': { at: Date.now(), version: info.version, zip: safeLink(info.zip), page: safeLink(info.page), notes: String(info.notes || '').slice(0, 120) } });
-    showUpdateResult(info, now);
+    await connectExtFolder();
+    const result = await chrome.runtime.sendMessage({ type: 'applyUpdate' });
+    if (!result?.ok) throw new Error(result?.error || '업데이트하지 못했어요.');
+    $('updState').className = 'hint ok';
+    $('updState').textContent = '업데이트했어요. 요약·번역 중인 것이 있으면 끝난 뒤에 다시 불러와요.';
   } catch (e) {
-    if (!manual) return;
-    $('updText').textContent = e.name === 'TimeoutError' || e instanceof TypeError ? '인터넷에 연결되어 있는지 확인한 뒤 다시 눌러 주세요.'
-      : /user gesture/i.test(e.message) ? '버튼을 직접 눌러야 권한을 물어볼 수 있어요. 다시 눌러 주세요.' : e.message;
+    // 설치 직후 확장이 다시 불러와지면 응답이 끊긴다. 이것은 실패가 아니다
+    if (/message port closed|Extension context invalidated|Receiving end does not exist/i.test(String(e.message))) {
+      $('updState').className = 'hint ok';
+      $('updState').textContent = '업데이트했어요. 잠시 뒤 다시 불러와요.';
+      return;
+    }
+    if (e.name === 'AbortError') { $('updState').textContent = '폴더 선택을 취소했어요.'; return; }
+    $('updState').className = 'hint bad';
+    $('updState').textContent = '업데이트하지 못했어요. ' + e.message;
   } finally {
-    $('updCheck').disabled = false;
+    await refreshUpdateStatus().catch(() => {});
   }
 }
-$('updCheck').addEventListener('click', () => checkUpdate(true));
-chrome.storage.local.get('upd:last').then((got) => {
-  if (!got['upd:last'] || Date.now() - got['upd:last'].at > 12 * 3600 * 1000) checkUpdate(false);
-  else if (TS.cmpVersion(got['upd:last'].version, chrome.runtime.getManifest().version) > 0) $('navUpd').hidden = false;
+
+// [업데이트 확인]: 새 버전이 있는지만 보고, 있으면 설치할지 묻는다
+async function checkUpdate() {
+  const button = $('updCheck');
+  button.disabled = true;
+  $('updText').textContent = '확인하는 중…';
+  try {
+    const result = await chrome.runtime.sendMessage({ type: 'checkUpdate' });
+    if (!result?.ok) throw new Error(result?.error || '버전을 확인하지 못했어요.');
+    await refreshUpdateStatus();
+    const info = result.info;
+    if (info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) > 0) {
+      const yes = await TSDialog.confirm({ title: '', message: '최신버전이 있습니다.\n업데이트 할까요?', ok: '확인', cancel: '취소' });
+      if (yes) await startUpdate();
+    }
+  } catch (e) {
+    $('updText').textContent = e.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+$('updCheck').addEventListener('click', checkUpdate);
+
+// [업데이트 폴더 연결]: 설치 폴더를 미리 연결해 두면 새 버전을 알아서 설치한다
+$('updApply').addEventListener('click', async () => {
+  try {
+    await connectExtFolder();
+    await refreshUpdateStatus();
+    $('updState').className = 'hint ok';
+    $('updState').textContent = '연결했어요. 새 버전이 나오면 자동으로 설치해요.';
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    $('updState').className = 'hint bad';
+    $('updState').textContent = e.message;
+  }
+});
+
+// 처음 설정 화면의 [업데이트 폴더 연결] 안내: 압축을 풀어 설치한 확장에서 아직 연결 전일 때만, 나중에를 누르기 전까지 보여 준다
+async function refreshWelcomeUpdate() {
+  if (!unpacked || welcomeUpdDone) { if (!unpacked) $('welcomeUpd').hidden = true; return; }
+  const { state } = await TSFolder.perm('ext', false);
+  const { 'ui:updHint': skip } = await chrome.storage.local.get('ui:updHint');
+  $('welcomeUpd').hidden = state === 'granted' || !!skip;
+}
+let welcomeUpdDone = false;
+$('welcomeConnect').addEventListener('click', async () => {
+  const msg = $('welcomeUpdState');
+  try {
+    await connectExtFolder();
+    welcomeUpdDone = true;
+    $('welcomeUpdActs').hidden = true;
+    msg.textContent = '연결했어요. 새 버전이 나오면 자동으로 설치해요.';
+    await refreshUpdateStatus();
+    setTimeout(() => { $('welcomeUpd').hidden = true; }, 5000);
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    msg.textContent = e.message;
+  }
+});
+$('welcomeSkip').addEventListener('click', async () => {
+  await chrome.storage.local.set({ 'ui:updHint': true });
+  $('welcomeUpd').hidden = true;
+});
+
+chrome.management.getSelf().then(({ installType }) => {
+  unpacked = installType === 'development';
+  $('updCheck').hidden = $('updApply').hidden = !unpacked;
+  $('updHelp').hidden = !unpacked;
+  if (unpacked) refreshUpdateStatus().catch(() => {});
+  else $('updText').textContent = '브라우저가 새 버전을 자동으로 설치해요.';
+  refreshWelcomeUpdate().catch(() => {});
+}).catch(() => {});
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes['upd:last'] || changes['upd:error'])) refreshUpdateStatus().catch(() => {});
 });
 
 /* ---------- 저장·테스트 ---------- */

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.2",
-  "zip": "https://github.com/ncreative7/tubeSumm/releases/download/v1.0.2/tubeSumm-1.0.2.zip",
-  "page": "https://github.com/ncreative7/tubeSumm/releases/tag/v1.0.2",
-  "notes": "저장 폴더로 요약·설정 보관, 업데이트 시작 버튼으로 자동 업데이트, 설정 열기 버튼 오류 수정"
+  "version": "1.0.3",
+  "zip": "https://github.com/ncreative7/tubeSumm/releases/download/v1.0.3/tubeSumm-1.0.3.zip",
+  "page": "https://github.com/ncreative7/tubeSumm/releases/tag/v1.0.3",
+  "notes": "업데이트 확인 후 확인 한 번으로 바로 업데이트, 처음 설정에서 업데이트 폴더 연결 안내, 안내서 갱신"
 }

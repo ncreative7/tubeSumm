@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "tubeSumm: 유튜브 핵심 요약",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "유튜브 영상의 핵심 요약·타임라인·스크립트를 만들고 메모와 함께 저장합니다.",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "permissions": ["storage", "unlimitedStorage", "alarms"],

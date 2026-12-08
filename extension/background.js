@@ -535,6 +535,7 @@ chrome.runtime.onConnect.addListener((port) => {
     } finally {
       clearInterval(keep);
       translating.delete(msg.videoId);
+      reloadUpdatedExtension().catch(() => {});
     }
   });
 });
@@ -556,10 +557,12 @@ async function warmLocalModel() {
 
 /* ---------- 화면과의 통신 ---------- */
 
+let activeSummaries = 0;
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== 'summarize') return;
   port.onMessage.addListener(async (msg) => {
     if (msg.type !== 'start') return;
+    activeSummaries++;
     // 오래 걸리는 동안 백그라운드가 꺼지지 않게 주기적으로 신호를 보낸다
     const keep = setInterval(() => { try { port.postMessage({ type: 'ping' }); } catch (e) { /* 연결 끊김 */ } }, 10000);
     try {
@@ -574,6 +577,8 @@ chrome.runtime.onConnect.addListener((port) => {
       try { port.postMessage({ type: 'error', message: String(e.message || e) }); } catch (e2) { /* 연결 끊김 */ }
     } finally {
       clearInterval(keep);
+      activeSummaries--;
+      reloadUpdatedExtension().catch(() => {});
     }
   });
 });
@@ -593,6 +598,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await chrome.tabs.create({ url, index: sender.tab ? sender.tab.index + 1 : undefined, windowId: sender.tab?.windowId });
       }
       return { ok: true };
+    }
+    // 설정 화면의 [업데이트 확인]은 확인만, [업데이트 시작]은 설치까지 한다
+    if (msg.type === 'checkUpdate') return { ok: true, info: await checkUpdateQuietly(true, false) };
+    if (msg.type === 'applyUpdate') {
+      await chrome.storage.local.remove('upd:error');
+      const info = await checkUpdateQuietly(false, true);
+      const { 'upd:error': error } = await chrome.storage.local.get('upd:error');
+      return error ? { ok: false, error } : { ok: true, info };
     }
     if (msg.type === 'warmup') { warmLocalModel(); return { ok: true }; }
     if (msg.type === 'test') {
@@ -655,43 +668,163 @@ async function cleanOldPdfData() {
 chrome.runtime.onInstalled.addListener(() => { cleanOldPdfData().catch(() => {}); });
 chrome.runtime.onStartup.addListener(() => { cleanOldPdfData().catch(() => {}); });
 
-/* ---------- 새 버전 알림: 아이콘 N 표시 ---------- */
+/* ---------- 압축을 풀어 설치한 확장 업데이트 ---------- */
 
-// 저장해 둔 새 버전 정보를 보고 아이콘에 N 표시를 붙이거나 뗀다
+let updateCheck;
+let pendingUpdateReload = false;
+
+async function reloadUpdatedExtension() {
+  if (!pendingUpdateReload || activeSummaries || translating.size) return;
+  if (folderDirty.size) {
+    clearTimeout(folderTimer);
+    await flushFolder();
+  }
+  if (!pendingUpdateReload || activeSummaries || translating.size) return;
+  pendingUpdateReload = false;
+  chrome.runtime.reload();
+}
+
+// apply=false 는 새 버전이 있는지만 확인하고, apply=true 는 있으면 설치까지 한다. 겹쳐 부르면 앞 작업이 끝난 뒤 이어서 한다
+function checkUpdateQuietly(force, apply = true) {
+  const run = (updateCheck || Promise.resolve()).catch(() => {}).then(() => checkExtensionUpdate(force, apply));
+  updateCheck = run.finally(() => { if (updateCheck === tail) updateCheck = undefined; });
+  const tail = updateCheck;
+  return run;
+}
+
+async function getPublishedVersion() {
+  const get = (url) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+  const valid = (version) => typeof version === 'string' && /^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version);
+  try {
+    const release = await get(TS.updateReleaseUrl);
+    if (release.ok) {
+      const { tag_name: tag } = await release.json();
+      if (tag?.startsWith('v') && valid(tag.slice(1))) return tag.slice(1);
+    }
+  } catch { /* API 연결이 실패하면 기존 공개 버전 파일을 확인한다. */ }
+
+  const res = await get(TS.updateFiles + 'main/version.json');
+  if (!res.ok) throw new Error('공개 버전 정보를 읽지 못했어요 (' + res.status + ').');
+  const { version } = await res.json();
+  if (!valid(version)) throw new Error('공개 버전 정보가 올바르지 않아요.');
+  return version;
+}
+
+async function checkExtensionUpdate(force, apply = true) {
+  if (pendingUpdateReload) return;
+  if ((await chrome.management.getSelf()).installType !== 'development') return;
+  let { 'upd:last': info } = await chrome.storage.local.get('upd:last');
+  if (force || !info || Date.now() - info.at > 11 * 3600 * 1000) {
+    info = { at: Date.now(), version: await getPublishedVersion() };
+    await chrome.storage.local.set({ 'upd:last': info });
+  }
+  const current = chrome.runtime.getManifest();
+  if (!(TS.cmpVersion(info.version, current.version) > 0)) {
+    await chrome.storage.local.remove('upd:error');
+    return info;
+  }
+  if (!apply) return info;
+  const { h, state } = await TSFolder.perm('ext', false);
+  if (state === 'granted') {
+    try {
+      await applyExtensionUpdate(h, current, info.version);
+      await chrome.storage.local.remove('upd:error');
+      pendingUpdateReload = true;
+      await reloadUpdatedExtension();
+    } catch (e) {
+      await chrome.storage.local.set({ 'upd:error': String(e.message || e) });
+    }
+  }
+  return info;
+}
+
+async function applyExtensionUpdate(root, current, version) {
+  let existing;
+  try { existing = JSON.parse(await (await (await root.getFileHandle('manifest.json')).getFile()).text()); }
+  catch { throw new Error('연결한 폴더에서 tubeSumm 파일을 찾지 못했어요. 업데이트 폴더를 다시 연결해 주세요.'); }
+  if (existing.name !== current.name || existing.version !== current.version) {
+    throw new Error('현재 설치된 버전의 tubeSumm 폴더를 다시 연결해 주세요.');
+  }
+  const base = TS.updateFiles + 'v' + version + '/extension/';
+  const get = async (path) => {
+    const res = await fetch(base + path.split('/').map(encodeURIComponent).join('/'), {
+      cache: 'no-store', signal: AbortSignal.timeout(20000)
+    });
+    if (!res.ok) throw new Error(path + '을 받지 못했어요 (' + res.status + ').');
+    return res;
+  };
+  const list = await (await get('filelist.json')).json();
+  const valid = (path) => typeof path === 'string' && path.split('/').every((part) => /^[\w.-]+$/.test(part) && part !== '.' && part !== '..' && !part.endsWith('.'));
+  if (!Array.isArray(list) || !list.includes('manifest.json') || new Set(list.map((p) => String(p).toLowerCase())).size !== list.length || !list.every(valid)) {
+    throw new Error('새 버전의 파일 목록이 올바르지 않아요.');
+  }
+
+  const files = new Map(await Promise.all(list.map(async (path) => [path, await (await get(path)).arrayBuffer()])));
+  const next = JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+  if (next.name !== current.name || next.version !== version) throw new Error('받은 파일의 버전이 맞지 않아요.');
+
+  // 새 버전은 마지막 파일인 manifest까지 모두 바뀐 뒤에 불러온다.
+  const paths = [...list.filter((p) => p !== 'manifest.json'), 'manifest.json'];
+  const items = [];
+  for (const path of paths) {
+    const parts = path.split('/');
+    let dir = root;
+    for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part, { create: true });
+    const name = parts.at(-1);
+    let old;
+    try {
+      const file = await (await dir.getFileHandle(name)).getFile();
+      old = await file.arrayBuffer();
+    } catch (e) { if (e.name !== 'NotFoundError') throw e; }
+    items.push({ dir, name, old, data: files.get(path) });
+  }
+
+  const write = async (item, data) => {
+    const handle = await item.dir.getFileHandle(item.name, { create: true });
+    const stream = await handle.createWritable();
+    try { await stream.write(data); await stream.close(); }
+    catch (e) { await stream.abort().catch(() => {}); throw e; }
+  };
+  const written = [];
+  try {
+    for (const item of items) {
+      written.push(item);
+      await write(item, item.data);
+    }
+  } catch (e) {
+    let recoveryFailed = false;
+    for (const item of written.reverse()) {
+      try {
+        if (item.old) await write(item, item.old);
+        else await item.dir.removeEntry(item.name);
+      } catch (error) {
+        if (error.name !== 'NotFoundError' || item.old) recoveryFailed = true;
+      }
+    }
+    if (recoveryFailed) throw new Error('업데이트 실패 후 기존 파일을 복구하지 못했어요. ' + e.message);
+    throw e;
+  }
+}
+
 async function refreshUpdateBadge() {
   const { 'upd:last': last } = await chrome.storage.local.get('upd:last');
   const newer = !!last && TS.cmpVersion(last.version, chrome.runtime.getManifest().version) > 0;
   await chrome.action.setBadgeText({ text: newer ? 'N' : '' });
   if (newer) await chrome.action.setBadgeBackgroundColor({ color: '#d93025' });
-  await chrome.action.setTitle({ title: newer ? `tubeSumm 기록 — 새 버전 ${last.version}이 있어요` : 'tubeSumm 기록' });
-}
-
-// 조용히 새 버전을 확인한다 (크롬이 켜질 때, 그리고 12시간마다). 권한 창은 띄우지 않는다
-async function checkUpdateQuietly(force) {
-  const { 'upd:last': last } = await chrome.storage.local.get('upd:last');
-  if (force || !last || Date.now() - last.at > 11 * 3600 * 1000) {
-    try {
-      const res = await fetch(TS.updateInfoUrl, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
-      if (res.ok) {
-        const info = await res.json();
-        if (TS.cmpVersion(info?.version, '0.0.0') !== null) {
-          // 받기 주소는 우리 저장소 것만 저장한다
-          const safe = (u) => (typeof u === 'string' && u.startsWith(TS.updateRepoPrefix) ? u : '');
-          await chrome.storage.local.set({ 'upd:last': { at: Date.now(), version: info.version, zip: safe(info.zip), page: safe(info.page), notes: String(info.notes || '').slice(0, 120) } });
-        }
-      }
-    } catch (e) { /* 인터넷이 없으면 다음에 다시 확인한다 */ }
-  }
-  await refreshUpdateBadge();
+  await chrome.action.setTitle({ title: newer ? 'tubeSumm 기록 — 새 버전 ' + last.version + '이 있어요' : 'tubeSumm 기록' });
 }
 
 async function ensureUpdateAlarm() {
+  if ((await chrome.management.getSelf()).installType !== 'development') return;
   if (!(await chrome.alarms.get('tubesumm-update'))) chrome.alarms.create('tubesumm-update', { delayInMinutes: 1, periodInMinutes: 720 });
 }
 chrome.alarms.onAlarm.addListener((a) => { if (a.name === 'tubesumm-update') checkUpdateQuietly(true).catch(() => {}); });
-chrome.runtime.onInstalled.addListener(() => { ensureUpdateAlarm().catch(() => {}); checkUpdateQuietly(false).catch(() => {}); });
-chrome.runtime.onStartup.addListener(() => { ensureUpdateAlarm().catch(() => {}); checkUpdateQuietly(false).catch(() => {}); });
-// 설정 화면에서 직접 확인했을 때도 표시가 바로 바뀌게 한다
+function startUpdateChecks() {
+  ensureUpdateAlarm().catch(() => {});
+  checkUpdateQuietly(false).catch(() => {});
+}
+chrome.runtime.onInstalled.addListener(startUpdateChecks);
+chrome.runtime.onStartup.addListener(startUpdateChecks);
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes['upd:last']) refreshUpdateBadge().catch(() => {}); });
 refreshUpdateBadge().catch(() => {});
 

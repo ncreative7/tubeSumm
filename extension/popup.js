@@ -96,8 +96,7 @@ chrome.storage.local.get('upd:last').then(({ 'upd:last': last }) => {
   if (!last || TS.cmpVersion(last.version, now) <= 0) return;
   document.getElementById('updText').textContent = `새 버전 ${last.version}이 있어요. 지금은 ${now}이에요.`;
   document.getElementById('updGo').addEventListener('click', () => {
-    const link = last.zip || last.page;
-    if (link) chrome.tabs.create({ url: link }); else chrome.runtime.openOptionsPage();
+    chrome.tabs.create({ url: chrome.runtime.getURL('options.html') + '#about' });
   });
   document.getElementById('upd').hidden = false;
 });
