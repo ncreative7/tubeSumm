@@ -366,6 +366,14 @@
           </div>
         </div>
         <div class="group">
+          <h2>저장 폴더</h2>
+          <div class="item">
+            <div class="text"><b id="folderName">폴더를 정하지 않았어요</b><small>요약 기록·메모와 설정(요약할 AI 선택, API 키 포함)을 이 폴더에 파일로도 저장해요.<br>확장을 지우고 다시 설치해도 같은 폴더를 다시 고르면 되돌릴 수 있어요.<br>API 키가 글자 그대로 들어가니 다른 사람이 보는 폴더는 피하세요.</small></div>
+            <div class="ctrl stack"><button type="button" class="btn main small" id="folderPick">폴더 고르기</button><button type="button" class="btn small" id="folderSave" hidden>지금 저장</button><button type="button" class="btn small" id="folderLoad" hidden>폴더에서 불러오기</button></div>
+          </div>
+          <p class="hint" id="folderState" role="status"></p>
+        </div>
+        <div class="group">
           <h2>테마 설정</h2>
           <div class="item">
             <div class="text"><small>고르면 바로 적용돼요. 설정 화면과 영상 옆 패널이 함께 바뀌어요.<br>자동: 패널은 유튜브 화면에 맞추고, 설정 화면은 윈도우 설정을 따라요.<br>PC 설정: 윈도우의 밝게·어둡게 설정을 따라요.</small></div>
@@ -386,9 +394,10 @@
           <h2>버전</h2>
           <div class="item">
             <div class="text"><b>tubeSumm <span id="ver2"></span></b><small id="updText">새 버전이 나왔는지 확인할 수 있어요.</small></div>
-            <div class="ctrl stack"><button type="button" class="btn small" id="updCheck">업데이트 확인</button><a class="btn main small" id="updGet" href="#" target="_blank" rel="noopener" hidden>새 버전 받기</a></div>
+            <div class="ctrl stack"><button type="button" class="btn small" id="updCheck">업데이트 확인</button><button type="button" class="btn main small" id="updApply" hidden>업데이트 시작</button><a class="btn small" id="updGet" href="#" target="_blank" rel="noopener" hidden>zip 으로 받기</a></div>
           </div>
-          <p class="hint" id="updHelp" hidden>받은 zip 의 압축을 기존 폴더에 덮어 풀고, 크롬 주소창에 <code>chrome://extensions</code> 를 입력해 tubeSumm 카드의 새로고침(↻) 버튼을 눌러요. 요약 기록은 그대로 남아요.</p>
+          <p class="hint" id="updHelp" hidden>[업데이트 시작]을 누르면 새 파일을 받아 바꾸고 tubeSumm을 다시 불러와요. 처음 한 번은 tubeSumm이 들어 있는 폴더(manifest.json이 있는 폴더)를 고르게 돼요. 요약한 영상과 설정은 그대로 남아요. 직접 하려면 [zip 으로 받기]로 받은 압축을 기존 폴더에 덮어 풀고, 크롬 주소창에 <code>chrome://extensions</code> 를 입력해 tubeSumm 카드의 새로고침(↻) 버튼을 눌러요.</p>
+          <p class="hint" id="updState" role="status"></p>
         </div>
         <div class="group">
           <h2>알림</h2>
@@ -412,6 +421,7 @@
 <script src="common.js"></script>
 <script src="dialog.js"></script>
 <script src="zip.js"></script>
+<script src="folders.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

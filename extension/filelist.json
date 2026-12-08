@@ -4,6 +4,7 @@
     "content.js",
     "dialog.js",
     "filelist.json",
+    "folders.js",
     "fonts/OFL.txt",
     "fonts/PretendardVariable.woff2",
     "guide/install-guide.pdf",

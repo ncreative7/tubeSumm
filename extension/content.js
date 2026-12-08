@@ -15,6 +15,8 @@
   /* ---------- 작은 도구 ---------- */
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // 받침이 있으면 "을", 없으면 "를" (요약을·스크립트를)
+  const eulReul = (w) => w + (((w.charCodeAt(w.length - 1) - 0xAC00) % 28) ? '을' : '를');
 
   // 확장을 업데이트·새로고침하면 이미 열려 있던 탭의 패널은 크롬과 연결이 끊긴다.
   // 그때 버튼을 누르면 오류("Extension context invalidated") 대신 새로고침 안내를 보여 준다
@@ -954,7 +956,7 @@
     const copyBtn = iconBtn('copy', '복사', async () => {
       const name = COPY[state.tab][0];
       const text = await tabText();
-      if (text) navigator.clipboard.writeText(text).then(() => toast(`${name}을 복사했어요`), () => toast('복사하지 못했어요'));
+      if (text) navigator.clipboard.writeText(text).then(() => toast(`${eulReul(name)} 복사했어요`), () => toast('복사하지 못했어요'));
     });
     const downloadBtn = iconBtn('download', '내려받기', async () => {
       const name = COPY[state.tab][0];
@@ -964,7 +966,7 @@
       const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })), download: file });
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      toast(`${name}을 파일로 내려받았어요`);
+      toast(`${eulReul(name)} 파일로 내려받았어요`);
     });
 
     const show = (id) => {

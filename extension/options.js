@@ -38,7 +38,7 @@ function go(raw) {
   if (location.hash !== '#' + page && !(arg && location.hash.startsWith('#' + page))) history.replaceState(null, '', '#' + page);
   document.querySelector('.scroller').scrollTop = 0;
   if (page === 'local') checkLocal();
-  if (page === 'about') loadStats();
+  if (page === 'about') { loadStats(); refreshFolder().catch(() => {}); }
 }
 
 // 작업공간은 처음 열 때만 불러온다. 자료 지정(record)이 달라지면 다시 연다
@@ -526,6 +526,65 @@ $('ver').textContent = $('ver2').textContent = chrome.runtime.getManifest().vers
 // 공개 저장소의 version.json 을 읽어 지금 버전과 비교한다. 직접 누르거나, 읽기 권한을 이미 허용했다면 하루 한 번 조용히 확인한다
 const UPDATE_ORIGIN = new URL(TS.updateInfoUrl).origin + '/*';
 
+let lastInfo = null; // 가장 최근에 읽은 새 버전 정보
+
+// 새 버전 파일을 확장 폴더에 직접 덮어쓰고 다시 불러온다.
+// 확장 폴더를 처음 한 번 고르게 하고(askPick), 이미 허용돼 있으면 묻지 않는다
+async function applyUpdate(askPick) {
+  const say2 = (t, cls) => { const el = $('updState'); el.className = 'hint' + (cls ? ' ' + cls : ''); el.textContent = t; };
+  const info = lastInfo;
+  if (!info) return;
+  const now = chrome.runtime.getManifest();
+  const btn = $('updApply');
+  try {
+    // 1) 확장 폴더 (사용자가 누른 직후에만 허용창·폴더 선택창을 띄울 수 있다)
+    let { h, state } = await TSFolder.perm('ext', askPick);
+    if (!h || state !== 'granted') {
+      if (!askPick) return;
+      h = await showDirectoryPicker({ id: 'tubesumm-ext', mode: 'readwrite' });
+      try {
+        const m = JSON.parse(await (await (await h.getFileHandle('manifest.json')).getFile()).text());
+        if (m.name !== now.name) throw 0;
+      } catch { throw new Error('tubeSumm 폴더가 아니에요. manifest.json 파일이 들어 있는 폴더를 골라 주세요.'); }
+      await TSFolder.setHandle('ext', h);
+    }
+    btn.disabled = true;
+    // 2) 새 파일을 모두 받아 둔다 (하나라도 실패하면 아무것도 바꾸지 않는다)
+    const tag = 'v' + info.version;
+    const base = `https://raw.githubusercontent.com/ncreative7/tubeSumm/${tag}/extension/`;
+    say2('새 파일을 받는 중…', '');
+    const list = await (await fetch(base + 'filelist.json', { cache: 'no-store', signal: AbortSignal.timeout(15000) })).json();
+    if (!Array.isArray(list) || !list.includes('manifest.json') || list.some((p) => typeof p !== 'string' || !/^[\w\-./ ]+$/.test(p) || p.startsWith('/') || p.split('/').includes('..'))) throw new Error('새 버전의 파일 목록이 올바르지 않아요.');
+    const files = [];
+    for (const p of list) {
+      const res = await fetch(base + p.split('/').map(encodeURIComponent).join('/'), { cache: 'no-store', signal: AbortSignal.timeout(60000) });
+      if (!res.ok) throw new Error(`${p} 을 받지 못했어요 (${res.status}).`);
+      files.push({ p, data: await res.arrayBuffer() });
+    }
+    const nm = JSON.parse(new TextDecoder().decode(files.find((f) => f.p === 'manifest.json').data));
+    if (nm.version !== info.version || nm.name !== now.name) throw new Error('받은 파일의 버전이 맞지 않아요.');
+    // 3) 기록을 한 번 더 저장 폴더에 남기고, 새 파일로 바꾼다 (manifest.json 은 마지막)
+    try { const d = await TSFolder.perm('data', false); if (d.h && d.state === 'granted') await TSFolder.saveAll(d.h); } catch { /* 저장 폴더가 없어도 진행 */ }
+    say2(`파일을 바꾸는 중… (${files.length}개)`, '');
+    files.sort((a, b) => (a.p === 'manifest.json') - (b.p === 'manifest.json'));
+    for (const f of files) {
+      const parts = f.p.split('/');
+      let dir = h;
+      for (const d of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(d, { create: true });
+      const w = await (await dir.getFileHandle(parts.at(-1), { create: true })).createWritable();
+      await w.write(f.data);
+      await w.close();
+    }
+    say2(`${info.version} 으로 업데이트했어요. 잠시 뒤 다시 불러와요.`, 'ok');
+    setTimeout(() => chrome.runtime.reload(), 1200);
+  } catch (e) {
+    if (e && e.name === 'AbortError') say2('폴더 선택을 취소했어요.', '');
+    else say2('업데이트하지 못했어요: ' + (e && e.message || e), 'bad');
+    btn.disabled = false;
+  }
+}
+$('updApply').addEventListener('click', () => applyUpdate(true));
+
 function showUpdateResult(info, now) {
   const get = $('updGet');
   // 받기 주소는 우리 저장소 것만 연다 (version.json 이 바뀌어도 엉뚱한 곳으로 보내지 않는다)
@@ -535,9 +594,12 @@ function showUpdateResult(info, now) {
     $('updText').textContent = `새 버전 ${info.version}이 있어요. 지금은 ${now}이에요.${info.notes ? ' — ' + String(info.notes).slice(0, 120) : ''}`;
     get.hidden = !link;
     if (link) get.href = link;
+    lastInfo = info;
+    $('updApply').hidden = false;
     $('updHelp').hidden = false;
     $('navUpd').hidden = false;
   } else {
+    $('updApply').hidden = true;
     $('updText').textContent = `최신 버전이에요. (${now}) · ${new Date().toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })} 확인`;
     get.hidden = true;
     $('updHelp').hidden = true;
@@ -704,6 +766,90 @@ $('makeZip').addEventListener('click', async () => {
   } finally {
     btn.disabled = false;
   }
+});
+
+/* ---------- 저장 폴더 ---------- */
+// 기록·설정을 사용자가 고른 폴더에도 파일로 남겨, 확장을 지우고 다시 설치해도 되돌릴 수 있게 한다
+async function refreshFolder() {
+  const st = $('folderState');
+  const { h, state } = await TSFolder.perm('data', false);
+  const flags = await chrome.storage.local.get(['folder:pending', 'folder:err']);
+  $('folderSave').hidden = $('folderLoad').hidden = !h;
+  if (!h) {
+    $('folderName').textContent = '폴더를 정하지 않았어요';
+    $('folderPick').textContent = '폴더 고르기';
+    st.className = 'hint';
+    st.textContent = '폴더를 고르면 지금까지의 기록이 바로 저장되고, 앞으로 요약할 때마다 자동으로 저장돼요.';
+    return;
+  }
+  $('folderName').textContent = '저장 폴더: ' + h.name;
+  if (state === 'granted') {
+    $('folderPick').textContent = '폴더 바꾸기';
+    st.className = flags['folder:err'] ? 'hint bad' : 'hint ok';
+    st.textContent = flags['folder:err'] ? '폴더에 저장하지 못했어요: ' + flags['folder:err'] : '요약할 때마다 이 폴더에 자동으로 저장돼요.';
+    // 허용이 풀려 있는 동안 못 남긴 기록이 있으면 지금 한꺼번에 저장한다
+    if (flags['folder:pending']) { try { await TSFolder.saveAll(h); } catch { /* 다음에 다시 */ } }
+  } else {
+    $('folderPick').textContent = '폴더 다시 허용';
+    st.className = 'hint bad';
+    st.textContent = '크롬을 다시 켠 뒤라 폴더 쓰기 허용이 풀렸어요. [폴더 다시 허용]을 눌러 주세요. 그동안의 기록은 허용하면 바로 저장돼요.';
+  }
+}
+
+async function offerRestore(h) {
+  const items = await TSFolder.readAll(h);
+  const have = await chrome.storage.local.get(items.map((i) => i.key));
+  const missing = items.filter((i) => /^summ:/.test(i.key) && !(i.key in have)).length;
+  // 설정은 지금 크롬에 있는 것과 다를 때만 불러올 거리로 센다 (같은데 매번 묻지 않는다)
+  const cur = (await chrome.storage.local.get('settings')).settings;
+  const hasSettings = items.some((i) => i.key === 'settings' && JSON.stringify(i.value) !== JSON.stringify(cur));
+  if (!missing && !hasSettings) return false;
+  const ok = await TSDialog.confirm({ title: '폴더에 저장된 기록이 있어요', message: `영상 요약 ${missing}개${hasSettings ? '와 저장된 설정(요약할 AI·API 키)' : ''}을 불러올까요?\n지금 크롬에 있는 기록은 그대로 두고 없는 것만 채워요.${hasSettings ? ' 설정은 폴더에 저장된 값으로 바뀌어요.' : ''}`, ok: '불러오기', cancel: '불러오지 않기' });
+  if (!ok) return false;
+  const r = await TSFolder.loadAll(h, hasSettings);
+  $('folderState').className = 'hint ok';
+  $('folderState').textContent = `영상 요약 ${r.rec}개${r.settings ? '와 설정' : ''}을 불러왔어요.`;
+  if (r.settings) load();
+  loadStats();
+  return true;
+}
+
+$('folderPick').addEventListener('click', async () => {
+  const st = $('folderState');
+  try {
+    let { h, state } = await TSFolder.perm('data', true); // 이미 고른 폴더면 허용창만 띄운다
+    if (!h || state !== 'granted') {
+      h = await showDirectoryPicker({ id: 'tubesumm-data', mode: 'readwrite' });
+      await TSFolder.setHandle('data', h);
+    }
+    const restored = await offerRestore(h);
+    const n = await TSFolder.saveAll(h);
+    await refreshFolder();
+    if (!restored) { st.className = 'hint ok'; st.textContent = `이 폴더에 저장했어요. (기록 ${n}개)`; }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    st.className = 'hint bad';
+    st.textContent = '폴더를 쓸 수 없어요: ' + (e && e.message || e);
+  }
+});
+$('folderSave').addEventListener('click', async () => {
+  const st = $('folderState');
+  try {
+    const { h, state } = await TSFolder.perm('data', true);
+    if (!h || state !== 'granted') throw new Error('폴더 쓰기가 허용되지 않았어요.');
+    const n = await TSFolder.saveAll(h);
+    await refreshFolder();
+    st.className = 'hint ok';
+    st.textContent = `지금 저장했어요. (기록 ${n}개)`;
+  } catch (e) { st.className = 'hint bad'; st.textContent = '저장하지 못했어요: ' + (e && e.message || e); }
+});
+$('folderLoad').addEventListener('click', async () => {
+  const st = $('folderState');
+  try {
+    const { h, state } = await TSFolder.perm('data', true);
+    if (!h || state !== 'granted') throw new Error('폴더 쓰기가 허용되지 않았어요.');
+    if (!(await offerRestore(h))) { st.className = 'hint'; st.textContent = '불러올 새 기록이 없어요.'; }
+  } catch (e) { st.className = 'hint bad'; st.textContent = '불러오지 못했어요: ' + (e && e.message || e); }
 });
 
 load();

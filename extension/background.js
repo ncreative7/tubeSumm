@@ -1,5 +1,5 @@
 /* 백그라운드: AI 서버 호출·요약 만들기·저장을 맡는다 */
-importScripts('common.js');
+importScripts('common.js', 'folders.js');
 
 const DEFAULTS = {
   ...TS.ollamaPreset,
@@ -581,14 +581,16 @@ chrome.runtime.onConnect.addListener((port) => {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     if (msg.type === 'openOptions') {
-      // 이미 열린 설정 탭이 있으면 그 탭으로, 없으면 새 탭으로 연다
+      // 같은 창에 이미 열린 설정 탭이 있으면 그 탭으로, 없으면 지금 탭 옆에 새로 연다.
+      // (다른 창의 설정 탭으로 넘기면 그 창이 앞으로 안 나올 때 아무 일도 안 일어난 것처럼 보인다)
       const url = chrome.runtime.getURL('options.html');
-      const [found] = await chrome.tabs.query({ url: url + '*' });
+      const ctx = await chrome.runtime.getContexts({ contextTypes: ['TAB'] });
+      const found = ctx.find((c) => c.tabId >= 0 && (c.documentUrl || '').startsWith(url) && (!sender.tab || c.windowId === sender.tab.windowId));
       if (found) {
-        await chrome.tabs.update(found.id, { active: true });
+        await chrome.tabs.update(found.tabId, { active: true });
         await chrome.windows.update(found.windowId, { focused: true });
       } else {
-        await chrome.tabs.create({ url });
+        await chrome.tabs.create({ url, index: sender.tab ? sender.tab.index + 1 : undefined, windowId: sender.tab?.windowId });
       }
       return { ok: true };
     }
@@ -692,3 +694,31 @@ chrome.runtime.onStartup.addListener(() => { ensureUpdateAlarm().catch(() => {})
 // 설정 화면에서 직접 확인했을 때도 표시가 바로 바뀌게 한다
 chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && changes['upd:last']) refreshUpdateBadge().catch(() => {}); });
 refreshUpdateBadge().catch(() => {});
+
+/* ---------- 저장 폴더: 기록이 바뀌면 고른 폴더에도 파일로 남긴다 ---------- */
+
+let folderDirty = new Map();
+let folderTimer = 0;
+async function flushFolder() {
+  const batch = folderDirty;
+  folderDirty = new Map();
+  try {
+    const { h, state } = await TSFolder.perm('data', false);
+    if (!h) return;
+    if (state !== 'granted') { await chrome.storage.local.set({ 'folder:pending': true }); return; } // 설정 화면을 열면 다시 허용하도록 안내한다
+    await TSFolder.saveMap(h, batch);
+    await chrome.storage.local.remove(['folder:err']);
+  } catch (e) {
+    await chrome.storage.local.set({ 'folder:err': String(e && e.message || e).slice(0, 200) });
+  }
+}
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  let any = false;
+  for (const [k, c] of Object.entries(changes)) {
+    if (!TSFolder.isSaved(k)) continue;
+    folderDirty.set(k, 'newValue' in c ? c.newValue : undefined);
+    any = true;
+  }
+  if (any) { clearTimeout(folderTimer); folderTimer = setTimeout(() => { flushFolder(); }, 3000); }
+});
