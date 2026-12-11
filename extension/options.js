@@ -566,12 +566,9 @@ async function refreshUpdateStatus() {
   extPermission = state;
   const newer = info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) > 0;
   $('navUpd').hidden = !newer;
-  const label = state === 'prompt' ? '폴더 다시 허용' : state === 'granted' ? '업데이트 폴더 변경' : '업데이트 폴더 연결';
-  $('updApply').textContent = label;
-  $('welcomeConnect').textContent = label;
   $('updHelp').textContent = state === 'granted'
-    ? '브라우저를 켤 때와 12시간마다 새 버전을 확인하고 자동으로 설치해요. 지금 보려면 [업데이트 확인]을 눌러요.'
-    : '[업데이트 확인]을 눌러 새 버전이 있으면 설치할 수 있어요. 처음 한 번은 설치할 때 압축을 푼 폴더(manifest.json이 있는 폴더)를 골라야 해요. 미리 [업데이트 폴더 연결]을 해 두면 새 버전이 나올 때 알아서 설치해요.';
+    ? '브라우저를 켤 때와 12시간마다 자동으로 업데이트해요.'
+    : 'ZIP 설치판은 첫 업데이트 때 설치 폴더를 한 번 선택해요.';
   const ahead = info && TS.cmpVersion(info.version, chrome.runtime.getManifest().version) < 0;
   $('updText').textContent = newer ? '새 버전 ' + info.version + '이 있어요.'
     : ahead ? '현재 설치한 버전이 공개 버전 ' + info.version + '보다 높아요.'
@@ -587,14 +584,13 @@ async function refreshUpdateStatus() {
 }
 
 // 설치 폴더를 연결한다. 이미 허용돼 있으면 그대로 쓰고, 아니면 허용창이나 폴더 선택창을 띄운다 (버튼을 누른 직후에만 가능)
-async function connectExtFolder(choose = true) {
+async function connectExtFolder() {
   // 폴더 선택은 클릭 시점에 열어야 한다. 저장소 조회를 먼저 기다리지 않는다.
-  const reuse = connectedExtFolder && (extPermission === 'prompt' || (!choose && extPermission === 'granted'));
+  const reuse = connectedExtFolder && (extPermission === 'prompt' || extPermission === 'granted');
   const h = reuse ? connectedExtFolder :
     await showDirectoryPicker({ id: 'tubesumm-ext', mode: 'readwrite', startIn: 'documents' });
   if (reuse && extPermission === 'prompt' && await h.requestPermission({ mode: 'readwrite' }) !== 'granted') {
     extPermission = 'denied';
-    $('updApply').textContent = $('welcomeConnect').textContent = '업데이트 폴더 연결';
     throw new Error('업데이트 폴더의 쓰기 권한을 허용해야 자동으로 설치할 수 있어요.');
   }
   const current = chrome.runtime.getManifest();
@@ -608,18 +604,18 @@ async function connectExtFolder(choose = true) {
 }
 
 // 새 버전을 받아 설치한다 (설치가 끝나면 확장이 스스로 다시 불러온다)
-async function startUpdate(status = $('updState'), alreadyConnected = false) {
+async function startUpdate() {
+  const status = $('updState');
   status.className = 'hint';
-  status.textContent = alreadyConnected ? '폴더를 연결했어요. 지금 새 버전을 확인하고 있어요…' : '업데이트하는 중이에요. 잠시만 기다려 주세요…';
+  status.textContent = '업데이트하는 중이에요. 잠시만 기다려 주세요…';
   try {
-    if (!alreadyConnected) await connectExtFolder(false);
-    const result = await chrome.runtime.sendMessage({ type: 'applyUpdate', force: alreadyConnected });
+    await connectExtFolder();
+    const result = await chrome.runtime.sendMessage({ type: 'applyUpdate' });
     if (!result?.ok) throw new Error(result?.error || '업데이트하지 못했어요.');
     status.className = 'hint ok';
     status.textContent = !result.info ? '진행 중인 업데이트를 마무리하고 있어요.'
       : TS.cmpVersion(result.info.version, chrome.runtime.getManifest().version) > 0
       ? '새 파일을 설치했어요. 요약·번역 중인 것이 있으면 끝난 뒤에 다시 불러와요.' : '자동 업데이트를 연결했어요. 현재 설치할 새 버전이 없어요.';
-    return true;
   } catch (e) {
     // 설치 직후 확장이 다시 불러와지면 응답이 끊긴다. 이것은 실패가 아니다
     if (/message port closed|Extension context invalidated|Receiving end does not exist/i.test(String(e.message))) {
@@ -655,49 +651,6 @@ async function checkUpdate() {
 }
 $('updCheck').addEventListener('click', checkUpdate);
 
-// [업데이트 폴더 연결]: 설치 폴더를 미리 연결해 두면 새 버전을 알아서 설치한다
-async function pickUpdateFolder(button, status) {
-  button.disabled = true;
-  status.className = 'hint';
-  status.textContent = '브라우저의 폴더 선택 창에서 설치할 때 압축을 푼 폴더를 골라 주세요.';
-  try {
-    await connectExtFolder();
-    await refreshUpdateStatus();
-    return await startUpdate(status, true);
-  } catch (e) {
-    status.className = 'hint bad';
-    status.textContent = e.name === 'AbortError'
-      ? '폴더가 연결되지 않았어요. 설치 폴더는 문서 등의 하위 폴더에 두세요. AppData와 Windows 폴더는 크롬이 차단해요.'
-      : e.name === 'SecurityError' || e.name === 'NotAllowedError'
-        ? '브라우저가 폴더 선택이나 쓰기 권한을 허용하지 않았어요. 이 설정 탭에서 [업데이트 폴더 연결]을 다시 눌러 주세요.'
-        : e.message;
-    return false;
-  } finally {
-    button.disabled = false;
-  }
-}
-$('updApply').addEventListener('click', () => pickUpdateFolder($('updApply'), $('updState')));
-
-// 처음 설정 화면의 [업데이트 폴더 연결] 안내: 압축을 풀어 설치한 확장에서 아직 연결 전일 때만, 나중에를 누르기 전까지 보여 준다
-async function refreshWelcomeUpdate() {
-  if (TS.windowsUpdates()) { $('welcomeUpd').hidden = true; return; }
-  if (!unpacked || welcomeUpdDone) { if (!unpacked) $('welcomeUpd').hidden = true; return; }
-  const { state } = await TSFolder.perm('ext', false);
-  const { 'ui:updHint': skip } = await chrome.storage.local.get('ui:updHint');
-  $('welcomeUpd').hidden = state === 'granted' || !!skip;
-}
-let welcomeUpdDone = false;
-$('welcomeConnect').addEventListener('click', async () => {
-  if (await pickUpdateFolder($('welcomeConnect'), $('welcomeUpdState'))) {
-    welcomeUpdDone = true;
-    $('welcomeUpdActs').hidden = true;
-  }
-});
-$('welcomeSkip').addEventListener('click', async () => {
-  await chrome.storage.local.set({ 'ui:updHint': true });
-  $('welcomeUpd').hidden = true;
-});
-
 chrome.management.getSelf().then(({ installType }) => {
   unpacked = installType === 'development';
   if (!unpacked) {
@@ -709,10 +662,9 @@ chrome.management.getSelf().then(({ installType }) => {
     $('openExtFolder').textContent = '공개 설치 파일 받기';
   }
   $('updCheck').hidden = !unpacked;
-  $('updApply').hidden = $('updHelp').hidden = !unpacked || TS.windowsUpdates();
+  $('updHelp').hidden = !unpacked || TS.windowsUpdates();
   if (unpacked) refreshUpdateStatus().catch(() => {});
   else $('updText').textContent = '브라우저가 새 버전을 자동으로 설치해요.';
-  refreshWelcomeUpdate().catch(() => {});
 }).catch(() => {});
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && (changes['upd:last'] || changes['upd:error'])) refreshUpdateStatus().catch(() => {});
@@ -870,19 +822,20 @@ async function refreshFolder() {
   const { h, state } = await TSFolder.perm('data', false);
   backupFolder = { h, state };
   const flags = await chrome.storage.local.get(['folder:pending', 'folder:err']);
+  $('folderName').hidden = !h;
   $('folderSave').hidden = $('folderLoad').hidden = !h;
   if (!h) {
-    $('folderName').textContent = '폴더를 정하지 않았어요';
-    $('folderPick').textContent = '폴더 고르기';
+    $('folderName').textContent = '';
+    $('folderPick').textContent = '백업 폴더 선택';
     st.className = 'hint';
-    st.textContent = '폴더를 고르면 지금까지의 기록이 바로 저장되고, 앞으로 요약할 때마다 자동으로 저장돼요.';
+    st.textContent = '';
     return;
   }
-  $('folderName').textContent = '저장 폴더: ' + h.name;
+  $('folderName').textContent = h.name;
   if (state === 'granted') {
     $('folderPick').textContent = '폴더 바꾸기';
     st.className = flags['folder:err'] ? 'hint bad' : 'hint ok';
-    st.textContent = flags['folder:err'] ? '폴더에 저장하지 못했어요: ' + flags['folder:err'] : '요약할 때마다 이 폴더에 자동으로 저장돼요.';
+    st.textContent = flags['folder:err'] ? '폴더에 저장하지 못했어요: ' + flags['folder:err'] : '자동 백업 중이에요.';
     // 허용이 풀려 있는 동안 못 남긴 기록이 있으면 지금 한꺼번에 저장한다
     if (flags['folder:pending']) {
       try { await TSFolder.saveAll(h); }
@@ -891,7 +844,7 @@ async function refreshFolder() {
   } else {
     $('folderPick').textContent = '폴더 다시 허용';
     st.className = 'hint bad';
-    st.textContent = '크롬을 다시 켠 뒤라 폴더 쓰기 허용이 풀렸어요. [폴더 다시 허용]을 눌러 주세요. 그동안의 기록은 허용하면 바로 저장돼요.';
+    st.textContent = '[폴더 다시 허용]을 누르면 밀린 기록을 저장해요.';
   }
 }
 

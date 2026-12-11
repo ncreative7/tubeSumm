@@ -1,6 +1,6 @@
 ﻿{
-    "version":  "1.0.5",
-    "zip":  "https://github.com/ncreative7/tubeSumm/releases/download/v1.0.5/tubeSumm-1.0.5.zip",
-    "page":  "https://github.com/ncreative7/tubeSumm/releases/tag/v1.0.5",
-    "notes":  ""
+    "version":  "1.0.6",
+    "zip":  "https://github.com/ncreative7/tubeSumm/releases/download/v1.0.6/tubeSumm-1.0.6.zip",
+    "page":  "https://github.com/ncreative7/tubeSumm/releases/tag/v1.0.6",
+    "notes":  "설정 화면에서 백업 폴더 선택만 남기고 Windows 다운로드 시간 제한을 제거했습니다."
 }

@@ -57,7 +57,7 @@
   .group h2 + .item { padding-top: 6px; }
   .group > .item:has(+ [hidden]:last-child) { padding-bottom: 0; } /* 뒤따르는 안내가 숨겨져 있으면 아래 여백을 줄인다 */
   .item .text { min-width: 0; }
-  .item .text b { display: block; font-weight: 600; }
+  .item .text b:not([hidden]) { display: block; font-weight: 600; }
   .item .text small { display: block; margin-top: 2px; color: var(--sub); font-size: 12px; line-height: 18px; word-break: keep-all; }
   .item .ctrl { flex: none; display: flex; gap: 8px; align-items: center; width: 300px; max-width: 55%; justify-content: flex-end; }
   .item .ctrl > input, .item .ctrl > select { flex: 1; }
@@ -208,7 +208,6 @@
       <section class="page" data-page="ai">
         <header class="page-head"><h1>요약할 AI</h1><p>요약을 만들 AI를 골라요. 입력한 값은 이 PC의 크롬에만 저장돼요.</p></header>
         <div id="welcome" class="notice" hidden><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg><div><b>처음 설정이에요.</b><br>요약할 AI를 고르고 아래 <b>저장</b>을 누르면 바로 쓸 수 있어요.<br>무료로 쓰려면 <b>이 PC의 로컬 AI</b>를 고르세요. 아직 없으면 카드의 [모델 관리·설치]에서 한 번만 설치하면 돼요.<br>이미 쓰는 AI 서버가 있으면 <b>서버 AI</b>에 주소만 넣으면 돼요.</div></div>
-        <div id="welcomeUpd" class="notice" hidden><svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg><div><b>업데이트 폴더 연결 (처음 한 번)</b><br>새 버전이 나오면 알아서 설치하려면, 방금 압축을 푼 tubeSumm 폴더(<code>manifest.json</code>이 보이는 폴더)를 알려 주세요.<br>브라우저가 묻는 경우 <b>계속 허용</b>을 선택하세요.<div id="welcomeUpdActs" style="display:flex;gap:8px;margin-top:10px"><button type="button" class="btn main small" id="welcomeConnect">업데이트 폴더 연결</button><button type="button" class="btn small" id="welcomeSkip">나중에</button></div><div id="welcomeUpdState" role="status" style="margin-top:8px"></div></div></div>
         <div class="choices" role="radiogroup" aria-label="요약할 AI">
           <div class="choice">
             <input type="radio" name="kind" value="local" id="kindLocal">
@@ -369,8 +368,8 @@
         <div class="group">
           <h2>저장 폴더</h2>
           <div class="item">
-            <div class="text"><b id="folderName">폴더를 정하지 않았어요</b><small>요약 기록·메모와 설정(요약할 AI 선택, 키 제외)을 이 폴더에 파일로도 저장해요.<br>확장을 지우고 다시 설치해도 같은 폴더를 다시 고르면 되돌릴 수 있어요.<br>새 PC에서는 클라우드 API 키를 다시 입력해 주세요. 예전 버전의 백업에는 키가 포함될 수 있어요.</small></div>
-            <div class="ctrl stack"><button type="button" class="btn main small" id="folderPick">폴더 고르기</button><button type="button" class="btn small" id="folderSave" hidden>지금 저장</button><button type="button" class="btn small" id="folderLoad" hidden>폴더에서 불러오기</button></div>
+            <div class="text"><b id="folderName" hidden></b><small>요약·메모와 설정을 백업해요. API 키는 백업에서 제외돼요.</small></div>
+            <div class="ctrl stack"><button type="button" class="btn main small" id="folderPick">백업 폴더 선택</button><button type="button" class="btn small" id="folderSave" hidden>지금 저장</button><button type="button" class="btn small" id="folderLoad" hidden>폴더에서 불러오기</button></div>
           </div>
           <p class="hint" id="folderState" role="status"></p>
         </div>
@@ -384,9 +383,9 @@
           </div>
         </div>
         <div class="group">
-          <h2>다른 PC에 설치하기</h2>
+          <h2>설치파일 다운로드</h2>
           <div class="item">
-            <div class="text"><b>설치 파일 만들기</b><small>지금 쓰는 tubeSumm과 같은 버전의 설치 파일(.zip)을 받아요.<br>받은 사람은 압축을 풀고 크롬 확장 화면에서 설치해요.<br>로컬 AI를 쓰려면 setup 폴더의 <code>install-local-ai.cmd</code>를 한 번 실행해요.</small></div>
+            <div class="text"><small>현재 버전의 설치 ZIP과 안내서를 받아요.</small></div>
             <div class="ctrl stack"><button type="button" class="btn main small" id="makeZip">설치 파일 받기</button><a class="btn small" id="guidePdf" href="guide/install-guide.pdf" download="tubeSumm-설치방법.pdf">설치 방법 PDF 받기</a></div>
           </div>
           <p class="hint" id="zipState" role="status"></p>
@@ -395,7 +394,7 @@
           <h2>버전</h2>
           <div class="item">
             <div class="text"><b>tubeSumm <span id="ver2"></span></b><small id="updText">새 버전이 나왔는지 확인할 수 있어요.</small></div>
-            <div class="ctrl stack"><button type="button" class="btn small" id="updCheck" hidden>업데이트 확인</button><button type="button" class="btn main small" id="updApply" hidden>업데이트 폴더 연결</button></div>
+            <div class="ctrl"><button type="button" class="btn small" id="updCheck" hidden>업데이트 확인</button></div>
           </div>
           <p class="hint" id="updHelp" hidden></p>
           <p class="hint" id="updState" role="status"></p>

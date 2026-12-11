@@ -714,12 +714,27 @@ async function getPublishedVersion() {
   return version;
 }
 
+function requestWindowsUpdate() {
+  return new Promise((resolve, reject) => {
+    // A native port keeps the worker alive while a slow release download finishes.
+    const port = chrome.runtime.connectNative('org.tubesumm.updater');
+    port.onMessage.addListener((result) => {
+      port.disconnect();
+      resolve(result);
+    });
+    port.onDisconnect.addListener(() => reject(new Error(
+      chrome.runtime.lastError?.message || 'Windows 업데이트 프로그램과의 연결이 종료됐어요.'
+    )));
+    port.postMessage({ action: 'update' });
+  });
+}
+
 async function checkExtensionUpdate(force, apply = true) {
   if (pendingUpdateReload) return;
   if ((await chrome.management.getSelf()).installType !== 'development') return;
   if (TS.windowsUpdates()) {
     try {
-      const result = await chrome.runtime.sendNativeMessage('org.tubesumm.updater', { action: 'update' });
+      const result = await requestWindowsUpdate();
       if (!result?.ok) throw new Error(result?.error || 'Windows 업데이트 프로그램이 응답하지 않았어요.');
       const info = { version: result.version, at: Date.now() };
       await chrome.storage.local.set({ 'upd:last': info });
@@ -748,8 +763,8 @@ async function checkExtensionUpdate(force, apply = true) {
   const { h, state } = await TSFolder.perm('ext', false);
   if (state !== 'granted') {
     await chrome.storage.local.set({ 'upd:error': state === 'none'
-      ? '자동 업데이트를 시작하려면 [업데이트 폴더 연결]에서 설치 폴더를 선택해 주세요.'
-      : '설치 폴더 쓰기 권한을 다시 허용해 주세요.' });
+      ? '[업데이트 확인]을 눌러 새 버전을 설치하고 설치 폴더를 연결해 주세요.'
+      : '[업데이트 확인]을 눌러 설치 폴더 쓰기 권한을 다시 허용해 주세요.' });
   } else {
     try {
       await applyExtensionUpdate(h, current, info.version);

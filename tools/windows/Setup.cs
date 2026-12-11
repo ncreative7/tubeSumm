@@ -108,7 +108,8 @@ internal static class Setup {
     }
     static byte[] Fetch(string url, int limit) {
         var req = (HttpWebRequest)WebRequest.Create(url);
-        req.UserAgent = "tubeSumm-Windows/1"; req.Timeout = 20000; req.ReadWriteTimeout = 20000;
+        req.UserAgent = "tubeSumm-Windows/1";
+        req.Timeout = req.ReadWriteTimeout = Timeout.Infinite;
         using (var res = req.GetResponse()) using (var src = res.GetResponseStream()) using (var dst = new MemoryStream()) {
             Require(res.ResponseUri.Scheme == "https" && res.ContentLength <= limit, "배포 파일을 확인할 수 없습니다.");
             var b = new byte[32768]; int n;
